@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Învățare</title>
+<link rel="stylesheet" href="../shared/common.css">
+<style>
+.deck{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.deck .body{flex:1;min-width:160px}
+.due{display:inline-block;background:var(--accent);color:#fff;border-radius:99px;padding:1px 9px;font-size:12px;font-weight:600}
+.flash{min-height:220px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;cursor:pointer;
+  background:var(--card);border:1px solid var(--line);border-radius:18px;padding:24px;margin:12px 0;font-size:22px;white-space:pre-wrap;word-wrap:break-word}
+.flash .back{margin-top:16px;padding-top:16px;border-top:1px dashed var(--line);width:100%;color:var(--accent);font-weight:600}
+.answers{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.answers button{padding:12px 6px}
+.qbar{height:6px;background:var(--free);border-radius:99px;overflow:hidden}
+.qbar div{height:100%;background:var(--ok)}
+.card-row .body{font-size:14px}
+kbd{font-size:11px;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><a class="home" href="../index.html">← Acasă</a><h1>🧠 Învățare</h1></div>
+  </header>
+
+  <!-- lista de pachete -->
+  <section id="vDecks">
+    <div class="card">
+      <form id="deckForm" class="row">
+        <input id="deckName" class="grow" style="width:auto" maxlength="60" placeholder="Pachet nou, ex: Engleză, Anatomie, Python">
+        <button class="primary">＋ Creează</button>
+      </form>
+    </div>
+    <div id="deckList"></div>
+    <div class="card muted">
+      <b>Cum funcționează:</b> cardurile pe care le știi apar tot mai rar (după 1, 3, 7, 14, 30 de zile),
+      iar cele pe care nu le știi revin des. Așa înveți mai mult în mai puțin timp — 10 minute pe zi ajung.
+    </div>
+  </section>
+
+  <!-- un pachet -->
+  <section id="vDeck" hidden>
+    <div class="row" style="margin-bottom:12px">
+      <button id="backDecks">← Pachete</button><h2 class="grow" id="deckTitle" style="margin:0"></h2>
+      <button class="primary" id="studyBtn">▶ Învață</button>
+    </div>
+    <div class="card">
+      <h2>Adaugă un card</h2>
+      <form id="cardForm">
+        <label for="front">Față (întrebarea)</label><textarea id="front" required style="min-height:50px" placeholder="ex: apple"></textarea>
+        <label for="back">Spate (răspunsul)</label><textarea id="back" required style="min-height:50px" placeholder="ex: măr"></textarea>
+        <div class="actions"><button class="primary">Adaugă</button></div>
+      </form>
+      <details style="margin-top:8px"><summary class="muted" style="cursor:pointer">Adaugă mai multe deodată</summary>
+        <div class="muted" style="margin:8px 0">Câte un card pe rând, față și spate despărțite prin <b> - </b> sau <b>;</b><br>ex: <code>apple - măr</code></div>
+        <textarea id="bulk" placeholder="apple - măr&#10;dog - câine&#10;house - casă"></textarea>
+        <div class="actions"><button id="bulkBtn">Adaugă tot</button></div>
+      </details>
+    </div>
+    <div class="card"><h2 id="cardsTitle">Carduri</h2><div id="cardList"></div></div>
+  </section>
+
+  <!-- studiu -->
+  <section id="vStudy" hidden>
+    <div class="row"><button id="stopStudy">← Oprește</button><span class="grow muted" id="qInfo" style="text-align:right"></span></div>
+    <div class="qbar" style="margin-top:10px"><div id="qBar"></div></div>
+    <div id="studyArea"></div>
+  </section>
+</div>
+
+<script src="../shared/common.js"></script>
+<script>
+const INTERVALS=[1,3,7,14,30,60]; // zile, după nivel
+let decks=store.get('cards.decks',[]), cards=store.get('cards.cards',[]);
+let deckId=null, queue=[], shown=false, stats={ok:0,hard:0,bad:0}, total=0;
+const save=()=>{store.set('cards.decks',decks);store.set('cards.cards',cards);};
+const dueCards=id=>cards.filter(c=>c.deck===id&&c.due<=todayIso());
+const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+function view(v){ ['vDecks','vDeck','vStudy'].forEach(x=>$('#'+x).hidden=x!==v); }
+
+// ---------- pachete ----------
+function renderDecks(){
+  view('vDecks');
+  $('#deckList').innerHTML=decks.length?decks.map(d=>{
+    const all=cards.filter(c=>c.deck===d.id), due=dueCards(d.id).length, learned=all.filter(c=>c.box>=3).length;
+    return `<div class="card deck"><div class="body"><b>${esc(d.name)}</b> ${due?`<span class="due">${due} de repetat</span>`:''}
+      <div class="muted">${all.length} carduri · ${learned} învățate bine</div></div>
+      <button data-open="${d.id}">Deschide</button>
+      <button class="primary" data-study="${d.id}" ${all.length?'':'disabled'}>▶ Învață</button>
+      <button class="ghost" data-ren="${d.id}" title="Redenumește">✎</button>
+      <button class="ghost danger" data-deldeck="${d.id}" title="Șterge">✕</button></div>`;}).join('')
+    :'<div class="card empty">Niciun pachet. Creează unul pentru o materie sau o limbă străină.</div>';
+}
+$('#deckForm').onsubmit=e=>{e.preventDefault(); const n=$('#deckName').value.trim(); if(!n) return;
+  const d={id:uid(),name:n}; decks.push(d); save(); $('#deckName').value=''; openDeck(d.id);};
+$('#deckList').onclick=e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  if(b.dataset.open) openDeck(b.dataset.open);
+  if(b.dataset.study) startStudy(b.dataset.study);
+  if(b.dataset.ren){const d=decks.find(x=>x.id===b.dataset.ren), n=prompt('Nume nou:',d.name); if(n&&n.trim()){d.name=n.trim(); save(); renderDecks();}}
+  if(b.dataset.deldeck&&confirm('Ștergi pachetul cu toate cardurile lui?')){
+    decks=decks.filter(x=>x.id!==b.dataset.deldeck); cards=cards.filter(c=>c.deck!==b.dataset.deldeck); save(); renderDecks();}
+};
+
+// ---------- un pachet ----------
+function openDeck(id){ deckId=id; view('vDeck'); renderDeck(); }
+function renderDeck(){
+  const d=decks.find(x=>x.id===deckId), list=cards.filter(c=>c.deck===deckId);
+  $('#deckTitle').textContent=d.name; $('#cardsTitle').textContent=`Carduri (${list.length})`;
+  $('#studyBtn').disabled=!list.length;
+  $('#cardList').innerHTML=list.length?list.slice().reverse().map(c=>`<div class="list-item card-row"><div class="body">
+      <b>${esc(c.front)}</b> <span class="muted">→</span> ${esc(c.back)}
+      <div class="muted">${c.due<=todayIso()?'de repetat azi':'următoarea repetare: '+fmtDate(c.due,{day:'numeric',month:'short'})} · nivel ${c.box}/${INTERVALS.length}</div></div>
+      <button class="ghost danger" data-delcard="${c.id}" title="Șterge">✕</button></div>`).join('')
+    :'<div class="empty">Niciun card încă.</div>';
+}
+const addCard=(f,b)=>cards.push({id:uid(),deck:deckId,front:f,back:b,box:0,due:todayIso()});
+$('#cardForm').onsubmit=e=>{e.preventDefault(); const f=$('#front').value.trim(), b=$('#back').value.trim(); if(!f||!b) return;
+  addCard(f,b); save(); $('#front').value=''; $('#back').value=''; $('#front').focus(); renderDeck();};
+$('#bulkBtn').onclick=()=>{
+  let n=0;
+  for(const line of $('#bulk').value.split('\n')){
+    const m=line.split(/\s+-\s+|;|\t/); if(m.length<2) continue;
+    const f=m[0].trim(), b=m.slice(1).join(' - ').trim(); if(f&&b){addCard(f,b);n++;}
+  }
+  save(); $('#bulk').value=''; renderDeck(); alert(n?`Am adăugat ${n} carduri.`:'N-am găsit niciun rând de forma „față - spate”.');
+};
+$('#cardList').onclick=e=>{const b=e.target.closest('[data-delcard]'); if(b){cards=cards.filter(c=>c.id!==b.dataset.delcard); save(); renderDeck();}};
+$('#backDecks').onclick=renderDecks;
+$('#studyBtn').onclick=()=>startStudy(deckId);
+
+// ---------- studiu ----------
+function startStudy(id){
+  deckId=id; let due=dueCards(id);
+  if(!due.length){
+    if(!confirm('Nu ai nimic de repetat azi 🎉 Vrei să exersezi oricum toate cardurile?')) return;
+    due=cards.filter(c=>c.deck===id);
+  }
+  queue=shuffle(due).slice(0,30).map(c=>({c,retry:false})); total=queue.length; stats={ok:0,hard:0,bad:0};
+  view('vStudy'); shown=false; renderStudy();
+}
+function renderStudy(){
+  const done=total-queue.filter(q=>!q.retry).length;
+  $('#qBar').style.width=(total?done/total*100:0)+'%';
+  $('#qInfo').textContent=queue.length?`${queue.length} rămase`:'';
+  if(!queue.length){
+    $('#studyArea').innerHTML=`<div class="flash" style="cursor:default">🎉<div style="font-size:18px;margin-top:8px">Gata pe azi!</div>
+      <div class="muted" style="margin-top:8px">✅ ${stats.ok} știute · 😐 ${stats.hard} grele · ❌ ${stats.bad} de reluat</div></div>
+      <div class="actions" style="justify-content:center"><button class="primary" id="doneBtn">Înapoi la pachete</button></div>`;
+    $('#doneBtn').onclick=renderDecks; return;
+  }
+  const {c}=queue[0];
+  $('#studyArea').innerHTML=`<div class="flash" id="flash">${esc(c.front)}${shown?`<div class="back">${esc(c.back)}</div>`:'<div class="muted" style="margin-top:14px;font-size:13px">Gândește-te la răspuns, apoi apasă pe card <kbd>spațiu</kbd></div>'}</div>
+    ${shown?`<div class="answers"><button data-a="bad">❌ Nu știam <kbd>1</kbd></button><button data-a="hard">😐 Greu <kbd>2</kbd></button><button class="primary" data-a="ok">✅ Știam <kbd>3</kbd></button></div>`:''}`;
+}
+function answer(a){
+  const q=queue.shift(), c=q.c;
+  if(a==='bad'){ c.box=0; c.due=todayIso(); if(!q.retry){stats.bad++;} queue.push({c,retry:true}); }
+  else if(a==='hard'){ c.due=addDays(todayIso(),1); if(!q.retry) stats.hard++; }
+  else { c.due=addDays(todayIso(),INTERVALS[Math.min(c.box,INTERVALS.length-1)]); c.box=Math.min(c.box+1,INTERVALS.length); if(!q.retry) stats.ok++; }
+  const L=store.get('cards.log',{}); L[todayIso()]=(L[todayIso()]||0)+1; store.set('cards.log',L); // pentru calendarul de activitate
+  const LD=store.get('cards.logDeck',{}), dd=LD[deckId]=LD[deckId]||{}; dd[todayIso()]=(dd[todayIso()]||0)+1; store.set('cards.logDeck',LD);
+  save(); shown=false; renderStudy();
+}
+$('#studyArea').onclick=e=>{
+  const b=e.target.closest('[data-a]'); if(b) return answer(b.dataset.a);
+  if(e.target.closest('#flash')&&!shown&&queue.length){shown=true; renderStudy();}
+};
+document.addEventListener('keydown',e=>{
+  if($('#vStudy').hidden||!queue.length||/INPUT|TEXTAREA/.test(document.activeElement.tagName)) return;
+  if(e.code==='Space'){e.preventDefault(); if(!shown){shown=true; renderStudy();}}
+  else if(shown&&['1','2','3'].includes(e.key)) answer({1:'bad',2:'hard',3:'ok'}[e.key]);
+});
+$('#stopStudy').onclick=renderDecks;
+renderDecks();
+</script>
+</body>
+</html>

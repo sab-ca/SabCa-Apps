@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Buget</title>
+<link rel="stylesheet" href="../shared/common.css">
+<style>
+.type button.on.out{background:var(--danger);border-color:var(--danger);color:#fff}
+.type button.on.in{background:var(--ok);border-color:var(--ok);color:#fff}
+.amt{font-size:22px;font-weight:600}
+.money-out{color:var(--danger);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.money-in{color:var(--ok);font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.limit-track{height:10px;background:var(--free);border-radius:99px;overflow:hidden;margin-top:8px}
+.limit-track div{height:100%;border-radius:99px}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media (max-width:520px){.form-grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><a class="home" href="../index.html">← Acasă</a><h1>💰 Buget</h1></div>
+    <div class="row">
+      <button id="prev">‹</button><b id="monthLbl" style="min-width:140px;text-align:center;text-transform:capitalize"></b><button id="next">›</button>
+    </div>
+  </header>
+
+  <div class="stats">
+    <div class="card"><div class="muted">Intrat</div><div class="stat" id="sIn"></div></div>
+    <div class="card"><div class="muted">Cheltuit</div><div class="stat" id="sOut"></div></div>
+    <div class="card"><div class="muted">Rămas</div><div class="stat" id="sLeft"></div></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <div class="row"><b class="grow">Limita de cheltuieli pe lună</b>
+      <input id="limit" type="number" min="0" step="10" placeholder="ex: 1500" style="width:120px"> <span class="muted" id="cur1"></span></div>
+    <div id="limitInfo" class="muted" style="margin-top:6px"></div>
+    <div class="limit-track"><div id="limitBar"></div></div>
+  </div>
+
+  <div class="card">
+    <h2>Adaugă</h2>
+    <form id="form">
+      <div class="chips type">
+        <button type="button" class="chip out on" data-t="out">− Cheltuială</button>
+        <button type="button" class="chip in" data-t="in">+ Venit</button>
+      </div>
+      <div class="form-grid">
+        <div><label for="amount">Sumă</label><input id="amount" class="amt" type="number" min="0.01" step="0.01" required placeholder="0"></div>
+        <div><label for="date">Data</label><input id="date" type="date" required></div>
+      </div>
+      <label>Categorie</label>
+      <div class="chips" id="cats"></div>
+      <label for="note">Detalii (opțional)</label>
+      <input id="note" maxlength="100" placeholder="ex: cafea cu colegii">
+      <div class="actions"><button class="primary" type="submit">Salvează</button></div>
+    </form>
+  </div>
+
+  <div class="card">
+    <h2>Pe ce s-au dus banii</h2>
+    <div id="catBars"></div>
+  </div>
+
+  <div class="card">
+    <h2>Toate tranzacțiile din lună</h2>
+    <div id="txList"></div>
+  </div>
+
+  <div class="muted">Moneda: <select id="currency" style="width:auto;padding:3px 6px"><option>lei</option><option>€</option><option>$</option></select></div>
+</div>
+
+<script src="../shared/common.js"></script>
+<script>
+const CATS = {
+  out:{mancare:'🍔 Mâncare',transport:'🚌 Transport',distractie:'🎉 Distracție',haine:'👕 Haine',facultate:'🎓 Facultate',
+       abonamente:'📱 Abonamente',sanatate:'💊 Sănătate',casa:'🏠 Casă',cadouri:'🎁 Cadouri',altele:'📦 Altele'},
+  in:{acasa:'🏠 Bani de acasă',salariu:'💼 Salariu',bursa:'🎓 Bursă',extra:'✨ Extra',altele:'📦 Altele'}
+};
+let tx = store.get('buget.tx',[]);
+let cfg = store.get('buget.cfg',{currency:'lei',limit:0});
+let type='out', cat='mancare', month=todayIso().slice(0,7);
+const save=()=>store.set('buget.tx',tx), saveCfg=()=>store.set('buget.cfg',cfg);
+const money = n => n.toLocaleString('ro-RO',{minimumFractionDigits:0,maximumFractionDigits:2})+' '+cfg.currency;
+
+function renderCats(){
+  if(!CATS[type][cat]) cat=Object.keys(CATS[type])[0];
+  $('#cats').innerHTML = Object.entries(CATS[type]).map(([k,n])=>`<button type="button" class="chip ${k===cat?'on':''}" data-c="${k}">${n}</button>`).join('');
+  $$('.type .chip').forEach(b=>b.classList.toggle('on',b.dataset.t===type));
+}
+function render(){
+  const [y,m]=month.split('-').map(Number);
+  $('#monthLbl').textContent = new Date(y,m-1,1).toLocaleDateString('ro-RO',{month:'long',year:'numeric'});
+  const mtx = tx.filter(t=>t.date.startsWith(month)).sort((a,b)=>b.date.localeCompare(a.date)||b.id.localeCompare(a.id));
+  const sum = t => mtx.filter(x=>x.type===t).reduce((s,x)=>s+x.amount,0);
+  const inn=sum('in'), out=sum('out');
+  $('#sIn').textContent=money(inn); $('#sOut').textContent=money(out); $('#sLeft').textContent=money(inn-out);
+  $('#sLeft').style.color = inn-out<0?'var(--danger)':'';
+  $('#cur1').textContent=cfg.currency; $('#currency').value=cfg.currency;
+  $('#limit').value = cfg.limit||'';
+
+  // limită
+  if(cfg.limit>0){
+    const p=out/cfg.limit, isNow=month===todayIso().slice(0,7);
+    const daysIn=new Date(y,m,0).getDate(), dayNow=isNow?new Date().getDate():daysIn;
+    const left=cfg.limit-out, perDay = isNow&&left>0 ? left/(daysIn-dayNow+1) : 0;
+    $('#limitInfo').textContent = left>=0
+      ? `Ai cheltuit ${Math.round(p*100)}% din limită. Mai ai ${money(left)}${perDay?` — cam ${money(Math.floor(perDay))} pe zi până la final de lună`:''}.`
+      : `⚠️ Ai depășit limita cu ${money(-left)}.`;
+    $('#limitBar').style.width=Math.min(100,p*100)+'%';
+    $('#limitBar').style.background = p>1?'var(--danger)':p>.8?'var(--warn)':'var(--ok)';
+  } else { $('#limitInfo').textContent='Pune o limită ca să vezi cât poți cheltui pe zi.'; $('#limitBar').style.width='0'; }
+
+  // categorii
+  const by={}; mtx.filter(t=>t.type==='out').forEach(t=>by[t.cat]=(by[t.cat]||0)+t.amount);
+  const rows=Object.entries(by).sort((a,b)=>b[1]-a[1]), max=Math.max(1,...rows.map(r=>r[1]));
+  $('#catBars').innerHTML = rows.length ? rows.map(([k,v])=>`<div class="bar" title="${Math.round(v/out*100)}% din cheltuieli">
+      <span>${CATS.out[k]||k}</span><div class="track"><div class="fill" style="width:${v/max*100}%"></div></div>
+      <span style="text-align:right">${money(v)}</span></div>`).join('')
+    : '<div class="empty">Nicio cheltuială în luna asta.</div>';
+
+  // listă
+  let last='';
+  $('#txList').innerHTML = mtx.length ? mtx.map(t=>{
+    const head = t.date!==last ? `<div class="section-title">${fmtDate(t.date)}</div>` : ''; last=t.date;
+    return head+`<div class="list-item"><div class="body">${CATS[t.type][t.cat]||t.cat}${t.note?` <span class="muted">· ${esc(t.note)}</span>`:''}</div>
+      <span class="${t.type==='out'?'money-out':'money-in'}">${t.type==='out'?'−':'+'}${money(t.amount)}</span>
+      <button class="ghost" data-del="${t.id}" title="Șterge">✕</button></div>`;
+  }).join('') : '<div class="empty">Nimic notat încă. Notează fiecare cheltuială pe loc, durează 5 secunde.</div>';
+}
+
+$('.type').onclick=e=>{const b=e.target.closest('[data-t]'); if(b){type=b.dataset.t; renderCats();}};
+$('#cats').onclick=e=>{const b=e.target.closest('[data-c]'); if(b){cat=b.dataset.c; renderCats();}};
+$('#form').onsubmit=e=>{
+  e.preventDefault();
+  const amount=Math.round(parseFloat($('#amount').value)*100)/100; if(!(amount>0)) return;
+  tx.push({id:uid(),date:$('#date').value,amount,type,cat,note:$('#note').value.trim()});
+  save(); month=$('#date').value.slice(0,7);
+  $('#amount').value=''; $('#note').value=''; $('#amount').focus(); render();
+};
+$('#txList').onclick=e=>{const b=e.target.closest('[data-del]'); if(b&&confirm('Ștergi tranzacția?')){tx=tx.filter(t=>t.id!==b.dataset.del); save(); render();}};
+$('#limit').onchange=()=>{cfg.limit=Math.max(0,+$('#limit').value||0); saveCfg(); render();};
+$('#currency').onchange=()=>{cfg.currency=$('#currency').value; saveCfg(); render();};
+const shiftMonth=n=>{const [y,m]=month.split('-').map(Number); const d=new Date(y,m-1+n,1); month=`${d.getFullYear()}-${pad(d.getMonth()+1)}`; render();};
+$('#prev').onclick=()=>shiftMonth(-1); $('#next').onclick=()=>shiftMonth(1);
+
+$('#date').value=todayIso();
+renderCats(); render();
+</script>
+</body>
+</html>

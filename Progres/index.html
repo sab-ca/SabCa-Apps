@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Progres</title>
+<link rel="stylesheet" href="../shared/common.css">
+<style>
+.tracker{--c:#2f9e6a}
+.t-head{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:baseline;margin-bottom:10px}
+.t-head h2{margin:0;font-size:19px}
+.t-head .s{font-size:13px;color:var(--muted)}
+.t-head .s b{color:var(--text);font-size:15px}
+.act-scroll{overflow-x:auto;padding-bottom:4px}
+.act-wrap{display:grid;grid-template-columns:auto 1fr;gap:0 6px;width:max-content}
+.months,.days{display:grid;grid-auto-flow:column;grid-auto-columns:12px;gap:3px}
+.months{grid-column:2;height:16px;font-size:10px;color:var(--muted)}
+.months span{white-space:nowrap}
+.wdays{display:grid;grid-template-rows:repeat(7,12px);gap:3px;font-size:10px;color:var(--muted);line-height:12px}
+.days{grid-template-rows:repeat(7,12px)}
+.days i{width:12px;height:12px;border-radius:3px;background:var(--free);cursor:pointer}
+.days i.l1{background:color-mix(in srgb,var(--c) 30%,var(--free))}
+.days i.l2{background:color-mix(in srgb,var(--c) 55%,var(--free))}
+.days i.l3{background:color-mix(in srgb,var(--c) 80%,var(--free))}
+.days i.l4{background:var(--c)}
+.days i.fut{visibility:hidden}
+.days i.sel{outline:2px solid var(--text);outline-offset:1px}
+.t-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.t-foot .detail{flex:1;min-width:200px;font-size:14px}
+.goalbar{height:6px;background:var(--free);border-radius:99px;overflow:hidden;margin-top:4px;max-width:260px}
+.goalbar div{height:100%;background:var(--c)}
+.colors{display:flex;gap:8px;margin:6px 0}
+.colors button{width:28px;height:28px;border-radius:50%;padding:0;border:2px solid transparent}
+.colors button.on{border-color:var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><a class="home" href="../index.html">← Acasă</a><h1>📈 Progres</h1></div>
+    <button class="primary" id="addBtn">＋ Activitate nouă</button>
+  </header>
+
+  <div id="list"></div>
+
+  <div class="card" id="templates">
+    <h2>Începe rapid</h2>
+    <div class="chips" id="tpl"></div>
+    <div class="muted" style="margin-top:8px">
+      Calendarul se completează și singur din celelalte aplicații. Contează sesiunile ▶ și sarcinile bifate din Planificator
+      care conțin un cuvânt-cheie (ex: „Lab → Python”), obiceiurile cu cuvântul-cheie în nume și cardurile repetate din pachetul legat.
+    </div>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <h2 id="dlgTitle">Activitate nouă</h2>
+    <div class="row" style="align-items:flex-end">
+      <div style="width:70px"><label for="emoji">Emoji</label><input id="emoji" maxlength="4" style="text-align:center;font-size:20px"></div>
+      <div class="grow"><label for="name">Nume</label><input id="name" required maxlength="40" placeholder="ex: Engleză"></div>
+    </div>
+    <label>Culoare</label>
+    <div class="colors" id="colors"></div>
+    <label for="goal">Obiectiv pe zi</label>
+    <select id="goal">
+      <option value="0">Fără obiectiv, contează orice</option><option value="10">10 min</option><option value="15">15 min</option>
+      <option value="30">30 min</option><option value="45">45 min</option><option value="60">1 oră</option><option value="120">2 ore</option>
+    </select>
+    <label for="keys">Cuvinte-cheie (despărțite prin virgulă)</label>
+    <input id="keys" placeholder="ex: engleză, english, limbă străină">
+    <div class="muted">Sarcinile, sesiunile ▶ și obiceiurile care conțin unul dintre ele se adaugă singure aici.</div>
+    <label for="deck">Pachet de carduri legat (din Învățare)</label>
+    <select id="deck"></select>
+    <div class="actions">
+      <button type="button" class="ghost danger" id="delBtn" style="margin-right:auto" hidden>Șterge</button>
+      <button type="button" id="cancel">Renunță</button>
+      <button class="primary" type="submit">Salvează</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="../shared/common.js"></script>
+<script>
+const COLORS=['#2f9e6a','#3b6fd8','#d9822b','#8a5cd6','#d24f86','#1f9bb0'];
+const TEMPLATES=[
+  {emoji:'🇬🇧',name:'Engleză',keys:'engleză, english, limbă străină, cuvinte',color:1,goal:15},
+  {emoji:'💻',name:'Programare',keys:'programare, cod, python, coding, javascript, lab',color:3,goal:30},
+  {emoji:'🏃',name:'Sport',keys:'sport, la sală, alergare, antrenament, flotări, genuflexiuni, yoga, bicicletă, plimbare',color:0,goal:30},
+  {emoji:'📚',name:'Citit',keys:'citit, carte, pagini, audiobook',color:2,goal:15},
+  {emoji:'🎨',name:'Hobby creativ',keys:'desen, muzică, hobby, chitară, pictură',color:4,goal:30},
+];
+let T=store.get('progres.trackers',[]), LOG=store.get('progres.log',{}), sel={}, editId=null, fColor=0;
+const saveT=()=>store.set('progres.trackers',T), saveL=()=>store.set('progres.log',LOG);
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const matches=(tr,text)=>{const t=norm(text); return tr.keys.some(k=>k&&t.includes(k));};
+const fmtMin=m=>m<60?`${m} min`:`${Math.floor(m/60)} h${m%60?' '+m%60+' min':''}`;
+const today=todayIso();
+
+// adună minutele pe zile, din toate sursele
+function dayData(tr){
+  const D={}, add=(d,k,n)=>{const x=D[d]=D[d]||{manual:0,focus:0,tasks:0,habits:0,cards:0,total:0}; x[k]+=n; x.total+=k==='cards'?Math.ceil(n/4):n;};
+  for(const [d,m] of Object.entries(LOG[tr.id]||{})) if(m>0) add(d,'manual',m);
+  if(tr.keys.length){
+    const sess=store.get('planner.sessions',[]), withSess=new Set();
+    sess.filter(s=>matches(tr,s.title)).forEach(s=>{add(s.date,'focus',s.min); withSess.add(s.date+'|'+s.taskId);});
+    store.get('planner.tasks',[]).filter(t=>t.done&&matches(tr,t.title)&&!withSess.has(t.date+'|'+t.id)).forEach(t=>add(t.date,'tasks',t.dur));
+    const hl=store.get('habits.list',[]).filter(h=>matches(tr,h.name)).map(h=>h.id);
+    if(hl.length) for(const [d,ids] of Object.entries(store.get('habits.log',{}))){ const n=ids.filter(i=>hl.includes(i)).length; if(n) add(d,'habits',15*n); }
+  }
+  if(tr.deck) for(const [d,n] of Object.entries(store.get('cards.logDeck',{})[tr.deck]||{})) add(d,'cards',n);
+  return D;
+}
+function level(tr,m){
+  if(!m) return 0;
+  if(tr.goal){ const r=m/tr.goal; return r<.5?1:r<1?2:r<2?3:4; }
+  return m<15?1:m<30?2:m<60?3:4;
+}
+function describe(d,x){
+  const head=fmtDate(d,{weekday:'long',day:'numeric',month:'long'});
+  if(!x||!x.total) return `${head}: nimic încă`;
+  const p=[];
+  if(x.manual) p.push(`${fmtMin(x.manual)} notat`);
+  if(x.focus) p.push(`${fmtMin(x.focus)} cu ▶`);
+  if(x.tasks) p.push(`${fmtMin(x.tasks)} din sarcini`);
+  if(x.habits) p.push('obicei bifat');
+  if(x.cards) p.push(`${x.cards} carduri`);
+  return `${head}: <b>${fmtMin(x.total)}</b> (${p.join(', ')})`;
+}
+
+function render(){
+  const dow=(new Date().getDay()+6)%7, start=addDays(today,-dow-51*7);
+  $('#list').innerHTML=T.map(tr=>{
+    const D=dayData(tr), s=sel[tr.id]||today;
+    let cells='', months='', lastM='';
+    for(let w=0;w<52;w++){
+      const ws=addDays(start,w*7), m=ws.slice(0,7), newM=m!==lastM&&(w===0||ws.slice(8)<='07');
+      months+=`<span>${newM?new Date(ws+'T12:00:00').toLocaleDateString('ro-RO',{month:'short'}).replace('.',''):''}</span>`;
+      if(newM) lastM=m;
+      for(let k=0;k<7;k++){ const d=addDays(ws,k), x=D[d];
+        cells+=`<i class="l${level(tr,x?.total)} ${d>today?'fut':''} ${d===s?'sel':''}" data-d="${d}" title="${esc(describe(d,x).replace(/<\/?b>/g,''))}"></i>`; }
+    }
+    // statistici
+    let cur=0, d=today; if(!D[d]?.total) d=addDays(d,-1); while(D[d]?.total){cur++; d=addDays(d,-1);}
+    let best=0, run=0, total=0, active=0;
+    for(let i=0;i<=dow+51*7;i++){ const x=D[addDays(start,i)]; if(x?.total){run++;active++;total+=x.total;best=Math.max(best,run);} else run=0; }
+    let week=0; for(let i=0;i<=dow;i++) week+=D[addDays(today,-i)]?.total||0;
+    const todayMin=D[today]?.total||0;
+    return `<div class="card tracker" style="--c:${COLORS[tr.color]||COLORS[0]}" data-t="${tr.id}">
+      <div class="t-head">
+        <h2>${esc(tr.emoji)} ${esc(tr.name)}</h2>
+        <span class="s">🔥 <b>${cur}</b> ${cur===1?'zi':'zile'} la rând</span>
+        <span class="s">record <b>${Math.max(best,cur)}</b></span>
+        <span class="s"><b>${fmtMin(total)}</b> în total</span>
+        <span class="s">săptămâna asta <b>${fmtMin(week)}</b></span>
+        <span class="grow"></span>
+        <button class="ghost" data-edit="${tr.id}" title="Editează">✎</button>
+      </div>
+      ${tr.goal?`<div class="muted">Azi: ${fmtMin(todayMin)} din ${fmtMin(tr.goal)}${todayMin>=tr.goal?' ✅':''}</div>
+        <div class="goalbar" style="margin-bottom:10px"><div style="width:${Math.min(100,todayMin/tr.goal*100)}%"></div></div>`:''}
+      <div class="act-scroll">
+        <div class="act-wrap">
+          <div class="months">${months}</div>
+          <div class="wdays"><span></span><span>Lu</span><span></span><span>Mi</span><span></span><span>Vi</span><span></span></div>
+          <div class="days">${cells}</div>
+        </div>
+      </div>
+      <div class="t-foot">
+        <span class="detail">${describe(s,D[s])}</span>
+        <button data-add="15">+15 min</button><button data-add="30">+30 min</button><button data-add="60">+1 h</button>
+        ${LOG[tr.id]?.[s]?`<button class="ghost" data-reset title="Șterge ce ai notat manual în ziua asta">↺</button>`:''}
+      </div>
+    </div>`;
+  }).join('') || '<div class="card empty">Nicio activitate încă. Alege una de mai jos sau creează una nouă.</div>';
+  $$('.act-scroll').forEach(e=>e.scrollLeft=e.scrollWidth);
+  const have=new Set(T.map(t=>t.name));
+  const left=TEMPLATES.filter(t=>!have.has(t.name));
+  $('#templates').hidden=!left.length && T.length>0;
+  $('#tpl').innerHTML=left.map((t,i)=>`<button class="chip" data-tpl="${TEMPLATES.indexOf(t)}">${t.emoji} ${t.name}</button>`).join('');
+}
+
+$('#list').onclick=e=>{
+  const card=e.target.closest('[data-t]'); if(!card) return; const id=card.dataset.t;
+  const cell=e.target.closest('[data-d]');
+  if(cell){ if(cell.dataset.d<=today){ sel[id]=cell.dataset.d; render(); } return; }
+  const b=e.target.closest('button'); if(!b) return;
+  const day=sel[id]||today;
+  if(b.dataset.edit) return openDlg(T.find(t=>t.id===id));
+  if(b.dataset.add){ const L=LOG[id]=LOG[id]||{}; L[day]=(L[day]||0)+(+b.dataset.add); saveL(); render(); }
+  if(b.hasAttribute('data-reset')){ delete LOG[id][day]; saveL(); render(); }
+};
+$('#tpl').onclick=e=>{const b=e.target.closest('[data-tpl]'); if(!b) return; const t=TEMPLATES[+b.dataset.tpl];
+  openDlg(null,t);};
+
+// ---------- dialog ----------
+function renderColors(){ $('#colors').innerHTML=COLORS.map((c,i)=>`<button type="button" class="${i===fColor?'on':''}" data-col="${i}" style="background:${c}" aria-label="Culoare ${i+1}"></button>`).join(''); }
+$('#colors').onclick=e=>{const b=e.target.closest('[data-col]'); if(b){fColor=+b.dataset.col; renderColors();}};
+function openDlg(tr,preset){
+  editId=tr?.id||null; const s=tr||preset||{};
+  $('#dlgTitle').textContent=tr?'Editează activitatea':'Activitate nouă';
+  $('#emoji').value=s.emoji||'⭐'; $('#name').value=s.name||'';
+  $('#keys').value=tr?tr.rawKeys:(s.keys||'');
+  $('#goal').value=String(s.goal||0); fColor=s.color??(T.length%COLORS.length);
+  const decks=store.get('cards.decks',[]);
+  $('#deck').innerHTML='<option value="">— niciunul —</option>'+decks.map(d=>`<option value="${d.id}">${esc(d.name)}</option>`).join('');
+  $('#deck').value=tr?.deck||(decks.find(d=>norm(d.name).includes(norm(s.name||'#')))?.id||'');
+  $('#delBtn').hidden=!tr; renderColors(); $('#dlg').showModal(); $('#name').focus();
+}
+$('#form').onsubmit=e=>{
+  e.preventDefault();
+  const name=$('#name').value.trim(); if(!name) return;
+  const rawKeys=$('#keys').value.trim()||name;
+  const data={name,emoji:$('#emoji').value.trim()||'⭐',color:fColor,goal:+$('#goal').value,deck:$('#deck').value||null,
+    rawKeys,keys:rawKeys.split(',').map(k=>norm(k.trim())).filter(Boolean)};
+  if(editId) Object.assign(T.find(t=>t.id===editId),data); else T.push({id:uid(),created:today,...data});
+  saveT(); $('#dlg').close(); render();
+};
+$('#delBtn').onclick=()=>{ if(!confirm('Ștergi activitatea? Minutele notate manual se pierd (cele din alte aplicații rămân acolo).')) return;
+  T=T.filter(t=>t.id!==editId); delete LOG[editId]; saveT(); saveL(); $('#dlg').close(); render(); };
+$('#cancel').onclick=()=>$('#dlg').close();
+$('#addBtn').onclick=()=>openDlg(null);
+render();
+</script>
+</body>
+</html>

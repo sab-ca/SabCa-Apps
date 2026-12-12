@@ -1,0 +1,1042 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planificator zilnic</title>
+<style>
+:root{
+  --bg:#f6f5f2;--card:#ffffff;--text:#1f2328;--muted:#6b7078;--line:#e4e2dd;
+  --accent:#3b6fd8;--accent-soft:#e8effc;--ok:#2f9e6a;--warn:#b86e12;--danger:#c94242;--free:#efeee8;
+  --prod:#3b6fd8;--me:#e08a2e;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#16181c;--card:#1f2228;--text:#e8e9eb;--muted:#9aa0a8;--line:#30343b;
+  --accent:#6f9bff;--accent-soft:#25304a;--ok:#4cc38a;--warn:#e0a24a;--danger:#ef6b6b;--free:#23262c;
+  --prod:#6f9bff;--me:#f0a24f;
+}}
+.hero{font-size:44px;font-weight:700;line-height:1.05;font-variant-numeric:tabular-nums}
+.stat-head{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.legend{display:flex;gap:12px;font-size:13px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.strip{position:relative;height:30px;background:var(--free);border-radius:8px;margin-top:14px;overflow:hidden}
+.strip .past{position:absolute;top:0;bottom:0;left:0;background:var(--line);opacity:.6}
+.strip .seg{position:absolute;top:4px;bottom:4px;border-radius:4px;min-width:3px;box-shadow:0 0 0 1px var(--card)}
+.strip .nowl{position:absolute;top:0;bottom:0;width:2px;background:var(--text)}
+.strip-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:4px;font-variant-numeric:tabular-nums}
+details summary{cursor:pointer;color:var(--muted);font-size:13px;margin-top:12px}
+.cbar{display:grid;grid-template-columns:120px 1fr 72px;gap:8px;align-items:center;font-size:13px;margin-bottom:6px}
+.cbar .track{height:10px;background:var(--free);border-radius:99px;overflow:hidden}
+.cbar .fill{height:100%;border-radius:99px}
+.week{display:flex;gap:6px;height:130px}
+.week .col{flex:1;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+.week .bw{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center}
+.week .b{width:100%;max-width:34px;background:var(--prod);border-radius:4px 4px 0 0;min-height:2px}
+.week .col.cur{color:var(--text);font-weight:600}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 80px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:16px;align-items:start}
+.side{position:sticky;top:16px}
+.side h3{margin:0 0 4px;font-size:16px}
+.sideadd{display:flex;gap:6px;margin:12px 0}
+.sideadd input{flex:1}
+.sitem{display:flex;gap:8px;align-items:center;padding:7px 4px;border-bottom:1px solid var(--line);font-size:14px}
+.sitem:last-child{border-bottom:0}
+.sitem span{flex:1;min-width:0;word-wrap:break-word}
+.sitem.done span{text-decoration:line-through;color:var(--muted)}
+.sitem .chk{width:18px;height:18px;margin:0}
+@media (max-width:900px){.layout{grid-template-columns:1fr}.side{position:static}}
+header{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;margin-bottom:16px}
+h1{font-size:22px;margin:0}
+.daynav{display:flex;gap:6px;align-items:center}
+.daylabel{font-weight:600;min-width:190px;text-align:center;text-transform:capitalize}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;padding:7px 12px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.ghost{background:transparent;border-color:transparent;padding:4px 8px;color:var(--muted)}
+button.ghost:hover{color:var(--text);border-color:var(--line)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.toolbar .grow{flex:1}
+.progress{height:8px;background:var(--free);border-radius:99px;overflow:hidden;margin-top:8px}
+.progress>div{height:100%;background:var(--ok);width:0;transition:width .3s}
+.muted{color:var(--muted);font-size:13px}
+.section-title{font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:18px 0 8px}
+.item{display:flex;gap:12px;align-items:flex-start;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);margin-bottom:8px;border-left:5px solid var(--c,var(--line))}
+.item.done .title{text-decoration:line-through;color:var(--muted)}
+.item.now{box-shadow:0 0 0 2px var(--accent)}
+.item .time{font-variant-numeric:tabular-nums;font-weight:600;min-width:96px;font-size:14px}
+.item .body{flex:1;min-width:0}
+.item .title{font-weight:600;word-wrap:break-word}
+.item .notes{font-size:13px;color:var(--muted);white-space:pre-wrap}
+.badge{display:inline-block;font-size:12px;padding:1px 8px;border-radius:99px;background:var(--free);color:var(--muted);margin-top:3px}
+.badge.now{background:var(--accent);color:#fff}
+.chk{width:20px;height:20px;margin-top:2px;accent-color:var(--ok);cursor:pointer;flex:none}
+.gap{display:flex;gap:12px;align-items:center;padding:8px 12px;border-radius:12px;border:1px dashed var(--line);background:var(--free);margin-bottom:8px}
+.gap .time{font-variant-numeric:tabular-nums;min-width:96px;font-size:14px;color:var(--muted)}
+.gap .body{flex:1;color:var(--muted);font-size:14px}
+.empty{text-align:center;color:var(--muted);padding:24px}
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--card);color:var(--text);padding:0;width:min(520px,calc(100vw - 32px))}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+dialog form,.dlg{padding:18px 20px}
+dialog h2{margin:0 0 12px;font-size:18px}
+label{display:block;font-size:13px;color:var(--muted);margin:10px 0 4px}
+input,select,textarea{font:inherit;width:100%;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text)}
+textarea{resize:vertical;min-height:60px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+.warn{color:var(--warn);font-size:13px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.chip{border-radius:99px;padding:4px 12px;font-size:13px}
+.chip.on{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+.idea{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-bottom:8px}
+.idea .e{font-size:22px}
+.idea .body{flex:1}
+.timer{font-size:56px;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;margin:8px 0 2px}
+.focus-title{text-align:center;font-weight:600;font-size:18px}
+.focus-sub{text-align:center;color:var(--muted);font-size:13px;margin-bottom:12px}
+.stack{display:flex;flex-direction:column;gap:8px}
+.stack button{text-align:left}
+.note{background:var(--accent-soft);border-radius:10px;padding:10px 12px;font-size:14px;margin-bottom:10px}
+.settings{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.settings input{width:auto;padding:4px 6px}
+@media (max-width:520px){
+  .item .time,.gap .time{min-width:0;font-size:13px}
+  .item,.gap{flex-wrap:wrap}
+  .daylabel{min-width:0}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><a href="../index.html" style="text-decoration:none;color:var(--muted);font-size:14px">← Acasă</a><h1>📋 Planificator</h1></div>
+    <div class="daynav">
+      <button id="prev" title="Ziua anterioară">‹</button>
+      <div class="daylabel" id="dayLabel"></div>
+      <button id="next" title="Ziua următoare">›</button>
+      <button id="today">Azi</button>
+    </div>
+  </header>
+
+  <div class="layout">
+  <main>
+  <div class="card">
+    <div class="toolbar">
+      <button class="primary" id="addBtn">＋ Sarcină nouă</button>
+      <button id="autoPlan">✨ Fă-mi programul</button>
+      <button id="whatNow">💡 Ce fac acum?</button>
+      <button id="socialBtn">📱 Vreau pe social media</button>
+      <button id="recBtn">🔁 Săptămânal</button>
+      <span class="grow"></span>
+      <button id="notifBtn" class="ghost" hidden>🔔 Activează notificări</button>
+    </div>
+    <div style="margin-top:12px" class="muted" id="stats"></div>
+    <div class="progress"><div id="bar"></div></div>
+  </div>
+
+  <div class="card">
+    <div class="stat-head">
+      <div>
+        <div class="muted">Productiv azi</div>
+        <div class="hero" id="heroPct">0%</div>
+        <div class="muted" id="heroSub"></div>
+      </div>
+      <div class="legend">
+        <span><i style="background:var(--prod)"></i>Productiv</span>
+        <span><i style="background:var(--me)"></i>Timp pentru tine</span>
+      </div>
+    </div>
+    <div class="strip" id="strip" aria-label="Ziua pe ore"></div>
+    <div class="strip-axis" id="stripAxis"></div>
+    <details>
+      <summary>Mai multe detalii (categorii, ultimele 7 zile)</summary>
+      <div class="section-title">Pe categorii</div>
+      <div id="catBars"></div>
+      <div class="section-title">Ultimele 7 zile · % productiv</div>
+      <div class="week" id="week"></div>
+    </details>
+  </div>
+
+  <div id="carry"></div>
+  <div id="timeline"></div>
+  <div id="anytime"></div>
+
+  <div class="settings" style="margin-top:24px">
+    Ziua mea începe la <input type="time" id="dayStart"> și se termină la <input type="time" id="dayEnd">
+  </div>
+  </main>
+
+  <aside class="side">
+    <div class="card">
+      <h3>🗂️ Când am timp</h3>
+      <div class="muted">Lucruri mai puțin importante, fără termen. Scrie-le aici ca să nu-ți mai stea în cap.</div>
+      <form id="sideForm" class="sideadd">
+        <input id="sideInput" placeholder="ex: să sortez pozele" maxlength="120" aria-label="Activitate nouă">
+        <button class="primary" type="submit" title="Adaugă">＋</button>
+      </form>
+      <div id="sideList"></div>
+    </div>
+  </aside>
+  </div>
+</div>
+
+<!-- Dialog sarcină -->
+<dialog id="taskDlg">
+  <form method="dialog" id="taskForm">
+    <h2 id="taskDlgTitle">Sarcină nouă</h2>
+    <label for="fTitle">Ce ai de făcut?</label>
+    <input id="fTitle" required maxlength="120" placeholder="ex: Sun la dentist">
+    <div class="row">
+      <div><label for="fDate" id="fDateLbl">Data</label><input type="date" id="fDate" required></div>
+      <div><label for="fTime">Ora (opțional)</label><input type="time" id="fTime"></div>
+    </div>
+    <div class="row">
+      <div><label for="fDur">Durată</label>
+        <select id="fDur">
+          <option value="10">10 min</option><option value="15">15 min</option><option value="30" selected>30 min</option>
+          <option value="45">45 min</option><option value="60">1 oră</option><option value="90">1 h 30</option>
+          <option value="120">2 ore</option><option value="180">3 ore</option><option value="240">4 ore</option>
+        </select>
+      </div>
+      <div><label for="fCat">Categorie</label><select id="fCat"></select></div>
+    </div>
+    <label for="fNotes">Notițe</label>
+    <textarea id="fNotes" maxlength="500"></textarea>
+    <div id="repeatWrap">
+      <label style="display:flex;gap:8px;align-items:center;color:var(--text);font-size:14px">
+        <input type="checkbox" id="fRepeat" style="width:auto"> 🔁 Se repetă în fiecare săptămână
+      </label>
+      <div class="chips" id="fDays" hidden></div>
+    </div>
+    <div class="note" id="recNote" hidden style="margin-top:10px">
+      🔁 Face parte dintr-o activitate săptămânală. Ce schimbi aici e doar pentru ziua asta.
+      <button type="button" class="ghost" id="editSeries">Editează toată seria</button>
+    </div>
+    <div class="warn" id="conflict"></div>
+    <div class="actions">
+      <button type="button" class="ghost" id="delBtn" style="margin-right:auto;color:var(--danger)" hidden>Șterge</button>
+      <button type="button" id="cancelBtn">Renunță</button>
+      <button type="submit" class="primary">Salvează</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Dialog sugestii -->
+<dialog id="ideaDlg">
+  <div class="dlg">
+    <h2>💡 Sugestii de activități</h2>
+    <div class="muted" id="ideaInfo"></div>
+    <div class="chips" id="moods"></div>
+    <div id="ideas"></div>
+    <div class="actions">
+      <button id="scrollBtn" class="ghost" style="margin-right:auto" hidden>Intru oricum, dar doar 10 min</button>
+      <button id="shuffleBtn">🔄 Altele</button>
+      <button id="ideaClose">Închide</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Dialog activități săptămânale -->
+<dialog id="recDlg">
+  <div class="dlg">
+    <h2>🔁 Activități săptămânale</h2>
+    <div class="muted">Apar singure în program, în fiecare săptămână. Ex: „Lab → Python”, marți 10–12.</div>
+    <div id="recList" style="margin-top:12px"></div>
+    <div class="actions">
+      <button id="recClose">Închide</button>
+      <button class="primary" id="recAdd">＋ Adaugă</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Dialog program automat -->
+<dialog id="planDlg">
+  <div class="dlg">
+    <h2>✨ Fă-mi programul</h2>
+    <label>Cum arată ziua?</label>
+    <div class="chips" id="pDay">
+      <button class="chip" data-v="lap">💻 Normală, am laptopul</button>
+      <button class="chip" data-v="nolap">🏠 Fără laptop (acasă, pe drum)</button>
+    </div>
+    <label>Câtă energie ai?</label>
+    <div class="chips" id="pEn">
+      <button class="chip" data-v="1">🪫 Sunt obosit</button>
+      <button class="chip" data-v="2">🔋 Normal</button>
+      <button class="chip" data-v="3">⚡ Multă</button>
+    </div>
+    <div class="note" id="pInfo"></div>
+    <div id="pList"></div>
+    <div class="actions">
+      <button id="pRedo">🔄 Altă variantă</button>
+      <button id="pClose">Renunță</button>
+      <button class="primary" id="pApply">Pune-l în program</button>
+    </div>
+  </div>
+</dialog>
+
+<!-- Dialog focus -->
+<dialog id="focusDlg">
+  <div class="dlg">
+    <div class="focus-title" id="fxTitle"></div>
+    <div class="timer" id="fxTimer">00:00</div>
+    <div class="focus-sub" id="fxSub"></div>
+    <div id="fxPanel"></div>
+  </div>
+</dialog>
+
+<script>
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('../sw.js',{scope:'../'}).catch(()=>{});
+const CATS = {
+  munca:{n:'Muncă',e:'💼',c:'#3b6fd8'}, studiu:{n:'Studiu',e:'📚',c:'#8a5cd6'},
+  sport:{n:'Sport',e:'🏃',c:'#2f9e6a'}, casa:{n:'Casă',e:'🏠',c:'#d08a2c'},
+  personal:{n:'Personal',e:'🙂',c:'#d24f86'}, social:{n:'Social',e:'👥',c:'#1f9bb0'},
+  relax:{n:'Relaxare',e:'🌿',c:'#7f9a3a'}
+};
+// w: m = dimineața (<12), a = după-amiaza (12–18), e = seara (>=18)
+const IDEAS = [
+  {t:'Plimbare în aer liber',cat:'sport',min:15,dur:30,w:'mae'},
+  {t:'Antrenament scurt acasă',cat:'sport',min:15,dur:20,w:'ma'},
+  {t:'Alergare ușoară',cat:'sport',min:25,dur:40,w:'ma'},
+  {t:'Stretching / yoga',cat:'sport',min:10,dur:20,w:'mae'},
+  {t:'Mers la sală',cat:'sport',min:60,dur:75,w:'ae'},
+  {t:'Mers cu bicicleta',cat:'sport',min:30,dur:45,w:'ma'},
+  {t:'Citit o carte',cat:'relax',min:15,dur:30,w:'ae'},
+  {t:'Meditație / exerciții de respirație',cat:'relax',min:5,dur:10,w:'mae'},
+  {t:'Pauză de cafea fără telefon',cat:'relax',min:10,dur:15,w:'ma'},
+  {t:'Un episod dintr-un serial',cat:'relax',min:25,dur:45,w:'e'},
+  {t:'Ascultat un podcast',cat:'relax',min:20,dur:30,w:'mae'},
+  {t:'Power nap',cat:'relax',min:15,dur:20,w:'a'},
+  {t:'Rutină de somn fără ecrane',cat:'relax',min:20,dur:30,w:'e'},
+  {t:'Învățat ceva nou (curs online)',cat:'studiu',min:30,dur:45,w:'ma'},
+  {t:'Exersat o limbă străină',cat:'studiu',min:10,dur:20,w:'mae'},
+  {t:'Citit un articol din domeniul tău',cat:'studiu',min:10,dur:20,w:'ma'},
+  {t:'Recapitulat notițe',cat:'studiu',min:20,dur:30,w:'mae'},
+  {t:'Curățenie rapidă într-o cameră',cat:'casa',min:15,dur:20,w:'ma'},
+  {t:'Spălat vasele / pus rufe la spălat',cat:'casa',min:15,dur:20,w:'mae'},
+  {t:'Gătit ceva sănătos',cat:'casa',min:30,dur:45,w:'ae'},
+  {t:'Pregătit mâncare pentru mâine',cat:'casa',min:30,dur:40,w:'e'},
+  {t:'Cumpărături',cat:'casa',min:30,dur:45,w:'ae'},
+  {t:'Organizat un sertar / dulap',cat:'casa',min:15,dur:25,w:'ma'},
+  {t:'Udat plantele',cat:'casa',min:5,dur:10,w:'me'},
+  {t:'Sunat un prieten sau o rudă',cat:'social',min:10,dur:20,w:'ae'},
+  {t:'Ieșit la o cafea cu cineva',cat:'social',min:45,dur:60,w:'a'},
+  {t:'Răspuns la mesaje restante',cat:'social',min:10,dur:15,w:'mae'},
+  {t:'Seară de jocuri cu prietenii',cat:'social',min:60,dur:90,w:'e'},
+  {t:'Planificat ziua de mâine',cat:'personal',min:10,dur:10,w:'e'},
+  {t:'Jurnal / reflecția zilei',cat:'personal',min:10,dur:15,w:'e'},
+  {t:'Verificat bugetul și cheltuielile',cat:'personal',min:15,dur:20,w:'ae'},
+  {t:'Hobby creativ (desen, muzică, scris)',cat:'personal',min:30,dur:45,w:'ae'},
+  {t:'Rutină de îngrijire personală',cat:'personal',min:15,dur:20,w:'me'},
+  {t:'Mic dejun liniștit',cat:'personal',min:15,dur:20,w:'m'},
+  {t:'Bloc de lucru concentrat (deep work)',cat:'munca',min:45,dur:90,w:'ma'},
+  {t:'Golit inbox-ul de email',cat:'munca',min:15,dur:20,w:'ma'},
+  {t:'Rezolvat 2–3 sarcini mici amânate',cat:'munca',min:20,dur:30,w:'mae'},
+  {t:'Actualizat CV-ul / profilul profesional',cat:'munca',min:30,dur:30,w:'ae'},
+];
+// activități în plus, potrivite pentru zile fără laptop și pentru oboseală
+IDEAS.push(
+  {t:'Duș lung și relaxant',cat:'relax',min:15,dur:20,w:'mae'},
+  {t:'Ajută-i pe ai tăi cu ceva prin casă',cat:'casa',min:20,dur:30,w:'ma'},
+  {t:'Gătit împreună cu familia',cat:'social',min:30,dur:45,w:'ae'},
+  {t:'Plimbare prin cartier / oraș',cat:'sport',min:20,dur:40,w:'ae'},
+  {t:'Ieșit cu prietenii de acasă',cat:'social',min:60,dur:90,w:'e'},
+  {t:'Citit 10 pagini',cat:'relax',min:10,dur:15,w:'mae'},
+  {t:'Ascultat un audiobook',cat:'relax',min:15,dur:30,w:'mae'},
+  {t:'Pregătit hainele / geanta pentru mâine',cat:'personal',min:10,dur:10,w:'e'},
+  {t:'Făcut patul și aerisit camera',cat:'casa',min:5,dur:5,w:'m'},
+  {t:'Notat 3 lucruri bune din ziua de azi',cat:'personal',min:5,dur:5,w:'e'},
+  {t:'10 cuvinte noi într-o limbă străină (pe telefon)',cat:'studiu',min:10,dur:10,w:'mae'},
+  {t:'Șters poze / aplicații inutile din telefon',cat:'personal',min:10,dur:15,w:'ae'},
+  {t:'Scris lista de cumpărături pe săptămână',cat:'casa',min:10,dur:10,w:'mae'},
+);
+// necesită laptop / nivel de energie (1 = merge și obosit, 3 = cere energie)
+const LAPTOP = new Set(['Învățat ceva nou (curs online)','Bloc de lucru concentrat (deep work)','Actualizat CV-ul / profilul profesional']);
+const EN1 = ['Meditație','Pauză de cafea','Ascultat','Power nap','Rutină de somn','Citit','Un episod','Udat','Răspuns la mesaje','Sunat','Jurnal','Planificat','Rutină de îngrijire','Mic dejun','Stretching','Plimbare în aer','Spălat vasele','10 cuvinte','Duș','Pregătit hainele','Făcut patul','Notat 3','Șters poze','Scris lista','Exersat o limbă'];
+const EN3 = ['Alergare','Mers la sală','Antrenament scurt','Mers cu bicicleta','Bloc de lucru','Învățat ceva nou','Ieșit cu prietenii','Seară de jocuri'];
+IDEAS.forEach(i=>{ i.lap=LAPTOP.has(i.t); i.en = EN1.some(p=>i.t.startsWith(p))?1 : EN3.some(p=>i.t.startsWith(p))?3 : 2; });
+const shuffle = a => a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+
+const MOODS = {
+  toate:{n:'Oricare',cats:null},
+  obosit:{n:'🪫 Sunt obosit',cats:null,maxEn:1},
+  activ:{n:'⚡ Ceva activ',cats:['sport','casa']},
+  relax:{n:'🌿 Ceva relaxant',cats:['relax','social']},
+  prod:{n:'🎯 Ceva productiv',cats:['munca','studiu','personal']},
+};
+
+// ---------- stocare ----------
+const store = {
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}
+};
+let tasks = store.get('planner.tasks',[]);
+let settings = store.get('planner.settings',{start:'07:00',end:'23:00'});
+let notified = new Set(store.get('planner.notified',[]));
+let dayInfo = store.get('planner.dayinfo',{}); // {data: {energy, nolap}}
+let recs = store.get('planner.recurring',[]);  // activități săptămânale
+const saveRecs = () => store.set('planner.recurring',recs);
+const save = () => store.set('planner.tasks',tasks);
+
+// ---------- utilitare ----------
+const $ = s => document.querySelector(s);
+const pad = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const toMin = t => {const [h,m]=t.split(':').map(Number);return h*60+m};
+const fromMin = m => `${pad(Math.floor(m/60)%24)}:${pad(m%60)}`;
+const fmtDur = m => m<60?`${m} min`:`${Math.floor(m/60)} h${m%60?' '+(m%60)+' min':''}`;
+const esc = s => String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const nowMin = () => {const d=new Date();return d.getHours()*60+d.getMinutes()};
+const todayIso = () => iso(new Date());
+const windowOf = m => m<12*60?'m':m<18*60?'a':'e';
+
+let curDate = todayIso();
+
+function shiftDay(n){
+  const d = new Date(curDate+'T12:00:00'); d.setDate(d.getDate()+n); curDate = iso(d); render();
+}
+
+function dayTasks(date){ return tasks.filter(t=>t.date===date); }
+function timed(date){ return dayTasks(date).filter(t=>t.start).sort((a,b)=>toMin(a.start)-toMin(b.start)); }
+
+// intervale libere ale zilei
+function freeGaps(date){
+  const ds = toMin(settings.start), de = toMin(settings.end);
+  const gaps = []; let cur = ds;
+  for(const t of timed(date)){
+    const s = toMin(t.start), e = s + t.dur;
+    if(s > cur) gaps.push({s:cur, e:Math.min(s,de)});
+    cur = Math.max(cur,e);
+  }
+  if(de > cur) gaps.push({s:cur,e:de});
+  let res = gaps.filter(g=>g.e>g.s);
+  if(date===todayIso()){
+    const n = Math.ceil(nowMin()/5)*5;
+    res = res.map(g=>({s:Math.max(g.s,n),e:g.e}));
+  }
+  return res.filter(g=>g.e-g.s>=15);
+}
+
+// ---------- statistici ----------
+let sessions = store.get('planner.sessions',[]);
+const ME_CATS = ['relax','social']; // timp pentru tine, nu „neproductiv”
+
+// tot ce s-a lucrat într-o zi: sesiuni cronometrate + sarcini bifate fără cronometru
+function dayLog(date){
+  const out = sessions.filter(s=>s.date===date).map(s=>({start:s.start,min:s.min,cat:s.cat,title:s.title}));
+  const timedIds = new Set(sessions.filter(s=>s.date===date).map(s=>s.taskId));
+  for(const t of dayTasks(date))
+    if(t.done && !timedIds.has(t.id)) out.push({start:t.start?toMin(t.start):null,min:t.dur,cat:t.cat,title:t.title});
+  if(typeof F!=='undefined' && F && F.mode==='work' && !F.credited && date===todayIso()){
+    const t=fTask(), m=Math.round((F.sec-remaining())/60);
+    if(t&&m>0) out.push({start:F.startMin,min:m,cat:t.cat,title:t.title+' (în curs)'});
+  }
+  return out;
+}
+function dayStats(date){
+  const ds=toMin(settings.start), win=toMin(settings.end)-ds, today=todayIso();
+  const elapsed = date<today?win : date>today?0 : Math.min(win,Math.max(0,nowMin()-ds));
+  const log=dayLog(date); let prod=0, me=0; const byCat={};
+  for(const l of log){ ME_CATS.includes(l.cat)?me+=l.min:prod+=l.min; byCat[l.cat]=(byCat[l.cat]||0)+l.min; }
+  return {win,elapsed,prod,me,byCat,log,pct:elapsed?Math.min(100,Math.round(prod/elapsed*100)):0};
+}
+function renderStats(){
+  const S=dayStats(curDate), today=todayIso(), isToday=curDate===today, future=curDate>today;
+  $('#heroPct').previousElementSibling.textContent = isToday?'Productiv azi':'Productiv în ziua asta';
+  $('#heroPct').textContent = future?'—':S.pct+'%';
+  $('#heroSub').textContent = future ? 'Ziua asta n-a început încă.'
+    : `${fmtDur(S.prod)} productiv din ${fmtDur(S.elapsed)} ${isToday?'trecute din ziua ta':'(toată ziua)'}`
+      + (S.me?` · ${fmtDur(S.me)} pentru tine`:'');
+
+  // banda zilei: fiecare activitate la ora ei
+  const ds=toMin(settings.start), x=m=>(m-ds)/S.win*100;
+  let h = isToday ? `<div class="past" style="width:${Math.min(100,Math.max(0,x(nowMin())))}%" title="Timp trecut"></div>` : '';
+  for(const l of S.log){
+    if(l.start==null) continue;
+    const left=Math.max(0,x(l.start)), w=Math.min(100-left,l.min/S.win*100);
+    if(w<=0) continue;
+    h += `<div class="seg" style="left:${left}%;width:${w}%;background:var(${ME_CATS.includes(l.cat)?'--me':'--prod'})"
+      title="${esc(l.title)} · ${fromMin(l.start)}–${fromMin(l.start+l.min)} · ${fmtDur(l.min)}"></div>`;
+  }
+  if(isToday){ const n=x(nowMin()); if(n>=0&&n<=100) h+=`<div class="nowl" style="left:${n}%" title="Acum, ${fromMin(nowMin())}"></div>`; }
+  $('#strip').innerHTML = h;
+  $('#stripAxis').innerHTML = [0,1,2,3,4].map(i=>`<span>${fromMin(Math.round((ds+S.win*i/4)/30)*30)}</span>`).join('');
+
+  // pe categorii
+  const cats=Object.entries(S.byCat).sort((a,b)=>b[1]-a[1]), max=Math.max(1,...cats.map(c=>c[1]));
+  $('#catBars').innerHTML = cats.length ? cats.map(([k,m])=>{const c=CATS[k]||CATS.personal;
+    return `<div class="cbar" title="${c.n}: ${fmtDur(m)}"><span>${c.e} ${c.n}</span>
+      <div class="track"><div class="fill" style="width:${m/max*100}%;background:${c.c}"></div></div>
+      <span style="text-align:right">${fmtDur(m)}</span></div>`;}).join('')
+    : '<div class="muted">Nimic înregistrat încă. Pornește o sarcină cu ▶ sau bifează una.</div>';
+
+  // ultimele 7 zile până la ziua afișată
+  let w='';
+  for(let i=6;i>=0;i--){
+    const d=new Date(curDate+'T12:00:00'); d.setDate(d.getDate()-i);
+    const di=iso(d), fut=di>today, st=fut?null:dayStats(di);
+    const lbl=d.toLocaleDateString('ro-RO',{weekday:'short'}).replace('.','');
+    w += `<div class="col ${di===curDate?'cur':''}" title="${d.toLocaleDateString('ro-RO',{weekday:'long',day:'numeric',month:'short'})}: ${fut?'—':st.pct+'% · '+fmtDur(st.prod)+' productiv'}">
+      <span>${fut?'':st.pct+'%'}</span><div class="bw"><div class="b" style="height:${fut?0:Math.max(2,st.pct)}%"></div></div><span>${lbl}</span></div>`;
+  }
+  $('#week').innerHTML = w;
+}
+
+// zile consecutive (până azi sau ieri) cu cel puțin o sarcină bifată
+function streak(){
+  const doneDays = new Set(tasks.filter(t=>t.done).map(t=>t.date));
+  const d = new Date(); if(!doneDays.has(iso(d))) d.setDate(d.getDate()-1);
+  let n=0; while(doneDays.has(iso(d))){ n++; d.setDate(d.getDate()-1); }
+  return n;
+}
+
+// ---------- randare ----------
+// creează instanța zilei pentru fiecare activitate săptămânală
+function ensureRecurring(date){
+  const wd=new Date(date+'T12:00:00').getDay(); let added=false;
+  for(const r of recs){
+    if(!r.days.includes(wd) || date<r.from || (r.skip||[]).includes(date)) continue;
+    if(tasks.some(t=>t.recId===r.id && t.date===date)) continue;
+    tasks.push({id:uid(),recId:r.id,done:false,title:r.title,date,start:r.start,dur:r.dur,cat:r.cat,notes:r.notes||''});
+    added=true;
+  }
+  if(added) save();
+}
+// șterge instanțele viitoare nefăcute (se regenerează din serie)
+const clearFutureRec = id => { tasks = tasks.filter(t=>!(t.recId===id && !t.done && t.date>=todayIso())); };
+
+function render(){
+  ensureRecurring(curDate); ensureRecurring(todayIso());
+  const d = new Date(curDate+'T12:00:00');
+  const isToday = curDate===todayIso();
+  $('#dayLabel').textContent = (isToday?'Azi · ':'') + d.toLocaleDateString('ro-RO',{weekday:'long',day:'numeric',month:'long'});
+
+  const all = dayTasks(curDate), done = all.filter(t=>t.done).length;
+  const planned = all.reduce((s,t)=>s+(t.start?t.dur:0),0);
+  $('#stats').textContent = all.length
+    ? `${done} din ${all.length} sarcini făcute · ${fmtDur(planned)} planificate`
+    : 'Nicio sarcină pentru ziua asta încă.';
+  $('#bar').style.width = all.length ? (done/all.length*100)+'%' : '0';
+  const di = dayInfo[curDate];
+  if(di) $('#stats').textContent += ` · ${['🪫 zi de oboseală','🔋 energie normală','⚡ multă energie'][di.energy-1]}${di.nolap?' · fără laptop':''}`;
+  const st = streak();
+  if(st) $('#stats').textContent += ` · 🔥 ${st} ${st===1?'zi':'zile'} la rând cu ceva bifat`;
+
+  // sarcini rămase din urmă — fără vinovăție, doar le muți
+  const old = tasks.filter(t=>!t.done && t.date<todayIso() && !t.recId);
+  $('#carry').innerHTML = (isToday && old.length) ? `<div class="card" style="border-color:var(--warn)">
+    <b>Ai ${old.length} ${old.length===1?'sarcină rămasă':'sarcini rămase'} din zilele trecute.</b>
+    <div class="muted">Se întâmplă. Le muți pe azi (fără oră) sau le ștergi și o iei de la capăt.</div>
+    <div class="toolbar" style="margin-top:10px">
+      <button class="primary" data-act="carryMove">Mută-le pe azi</button>
+      <button data-act="carryDrop">Șterge-le</button>
+    </div></div>` : '';
+
+  // timeline: sarcini + intervale libere
+  const nm = nowMin();
+  const rows = timed(curDate).map(t=>({k:'t',s:toMin(t.start),t}))
+    .concat(freeGaps(curDate).map(g=>({k:'g',s:g.s,g})))
+    .sort((a,b)=>a.s-b.s || (a.k==='t'?-1:1));
+
+  let html = '<div class="section-title">Programul zilei</div>';
+  if(!rows.length) html += '<div class="empty">Nimic programat.</div>';
+  for(const r of rows){
+    if(r.k==='t'){
+      const t=r.t, s=toMin(t.start), e=s+t.dur, c=CATS[t.cat]||CATS.personal;
+      const isNow = isToday && nm>=s && nm<e && !t.done;
+      html += `<div class="item ${t.done?'done':''} ${isNow?'now':''}" style="--c:${c.c}">
+        <input type="checkbox" class="chk" data-act="toggle" data-id="${t.id}" ${t.done?'checked':''} aria-label="Bifează">
+        <div class="time">${t.start}–${fromMin(e)}</div>
+        <div class="body">
+          <div class="title">${esc(t.title)}</div>
+          <span class="badge">${t.recId?'🔁 ':''}${c.e} ${c.n} · ${fmtDur(t.dur)}${t.focus?` · ⏱ ${fmtDur(t.focus)} lucrat`:''}</span>
+          ${isNow?'<span class="badge now">acum</span>':''}
+          ${t.notes?`<div class="notes">${esc(t.notes)}</div>`:''}
+        </div>
+        ${t.done?'':`<button class="${isNow?'primary':'ghost'}" data-act="focus" data-id="${t.id}" title="Începe acum">▶</button>`}
+        <button class="ghost" data-act="edit" data-id="${t.id}" title="Editează">✎</button>
+      </div>`;
+    } else {
+      const g=r.g;
+      html += `<div class="gap">
+        <div class="time">${fromMin(g.s)}–${fromMin(g.e)}</div>
+        <div class="body">Timp liber · ${fmtDur(g.e-g.s)}</div>
+        <button data-act="ideas" data-s="${g.s}" data-e="${g.e}">💡 Sugestii</button>
+        <button class="ghost" data-act="addAt" data-s="${g.s}" title="Adaugă aici">＋</button>
+      </div>`;
+    }
+  }
+  $('#timeline').innerHTML = html;
+
+  const loose = all.filter(t=>!t.start);
+  $('#anytime').innerHTML = loose.length ? '<div class="section-title">Oricând în ziua asta</div>' + loose.map(t=>{
+    const c=CATS[t.cat]||CATS.personal;
+    return `<div class="item ${t.done?'done':''}" style="--c:${c.c}">
+      <input type="checkbox" class="chk" data-act="toggle" data-id="${t.id}" ${t.done?'checked':''} aria-label="Bifează">
+      <div class="body"><div class="title">${esc(t.title)}</div>
+        <span class="badge">${t.recId?'🔁 ':''}${c.e} ${c.n} · ${fmtDur(t.dur)}${t.focus?` · ⏱ ${fmtDur(t.focus)} lucrat`:''}</span>
+        ${t.notes?`<div class="notes">${esc(t.notes)}</div>`:''}</div>
+      ${t.done?'':`<button class="ghost" data-act="focus" data-id="${t.id}" title="Începe acum">▶</button>`}
+      <button class="ghost" data-act="plan" data-id="${t.id}" title="Găsește-i o oră liberă">🕒</button>
+      <button class="ghost" data-act="edit" data-id="${t.id}" title="Editează">✎</button>
+    </div>`;}).join('') : '';
+
+  $('#notifBtn').hidden = !('Notification' in window) || Notification.permission!=='default';
+  renderStats();
+}
+
+// ---------- dialog sarcină ----------
+let editingId = null;
+$('#fCat').innerHTML = Object.entries(CATS).map(([k,c])=>`<option value="${k}">${c.e} ${c.n}</option>`).join('');
+
+const DAYN=['Du','Lu','Ma','Mi','Jo','Vi','Sâ'], WEEK=[1,2,3,4,5,6,0];
+let editingRecId=null, fDays=new Set();
+function renderDays(){
+  $('#fDays').hidden = !$('#fRepeat').checked;
+  $('#fDays').innerHTML = WEEK.map(d=>`<button type="button" class="chip ${fDays.has(d)?'on':''}" data-d="${d}">${DAYN[d]}</button>`).join('');
+}
+$('#fDays').onclick = e=>{const b=e.target.closest('[data-d]'); if(!b) return; const d=+b.dataset.d; fDays.has(d)?fDays.delete(d):fDays.add(d); renderDays();};
+$('#fRepeat').onchange = ()=>{ if($('#fRepeat').checked && !fDays.size) fDays.add(new Date($('#fDate').value+'T12:00:00').getDay()); renderDays(); };
+
+// task = editare sarcină; rec = editare serie săptămânală; altfel sarcină nouă
+function openTask(task, preset={}, rec=null){
+  editingId = task?task.id:null; editingRecId = rec?rec.id:null;
+  const src = task || rec || preset;
+  $('#taskDlgTitle').textContent = rec?'🔁 Activitate săptămânală':task?'Editează sarcina':'Sarcină nouă';
+  $('#fDateLbl').textContent = rec?'Începând cu':'Data';
+  $('#fTitle').value = src.title ?? '';
+  $('#fDate').value = rec ? rec.from : task?.date ?? curDate;
+  $('#fTime').value = src.start ?? '';
+  $('#fDur').value = String(src.dur ?? 30);
+  if(!$('#fDur').value){ // durată nestandard
+    const o=document.createElement('option');o.value=String(src.dur);o.textContent=fmtDur(+o.value);$('#fDur').append(o);$('#fDur').value=o.value;
+  }
+  $('#fCat').value = src.cat ?? 'personal';
+  $('#fNotes').value = src.notes ?? '';
+  $('#repeatWrap').hidden = !!task;
+  $('#fRepeat').checked = !!rec || !!preset.repeat;
+  $('#fRepeat').disabled = !!rec;
+  fDays = new Set(rec ? rec.days : preset.repeat ? [new Date($('#fDate').value+'T12:00:00').getDay()] : []);
+  renderDays();
+  $('#recNote').hidden = !(task && task.recId && recs.some(r=>r.id===task.recId));
+  $('#delBtn').hidden = !task && !rec;
+  $('#delBtn').textContent = rec?'Șterge seria':'Șterge';
+  checkConflict();
+  $('#taskDlg').showModal();
+  $('#fTitle').focus();
+}
+function checkConflict(){
+  const date=$('#fDate').value, st=$('#fTime').value, dur=+$('#fDur').value;
+  let msg='';
+  if(st && date){
+    const s=toMin(st), e=s+dur;
+    const clash = timed(date).filter(t=>t.id!==editingId && toMin(t.start)<e && toMin(t.start)+t.dur>s);
+    if(clash.length) msg = '⚠️ Se suprapune cu: ' + clash.map(t=>`${t.start} ${t.title}`).join(', ');
+  }
+  $('#conflict').textContent = msg;
+}
+['#fDate','#fTime','#fDur'].forEach(s=>$(s).addEventListener('input',checkConflict));
+
+$('#taskForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const data = {
+    title:$('#fTitle').value.trim(), date:$('#fDate').value, start:$('#fTime').value||'',
+    dur:+$('#fDur').value, cat:$('#fCat').value, notes:$('#fNotes').value.trim()
+  };
+  if(!data.title||!data.date) return;
+  const {date, ...base} = data;
+  if(editingRecId || (!editingId && $('#fRepeat').checked)){
+    if(!fDays.size){ $('#conflict').textContent='Alege cel puțin o zi a săptămânii.'; return; }
+    if(editingRecId){
+      const r=recs.find(r=>r.id===editingRecId);
+      Object.assign(r,base,{days:[...fDays],from:date});
+      clearFutureRec(r.id);
+    } else recs.push({id:uid(),...base,days:[...fDays],from:date,skip:[]});
+    saveRecs(); save(); $('#taskDlg').close();
+    if(!editingRecId) curDate=date;
+    render(); return;
+  }
+  if(editingId){
+    const t=tasks.find(t=>t.id===editingId);
+    if(t.start!==data.start||t.date!==data.date) notified.delete(t.id);
+    Object.assign(t,data);
+  } else tasks.push({id:uid(),done:false,...data});
+  save(); $('#taskDlg').close(); curDate=data.date; render();
+});
+$('#cancelBtn').onclick = ()=>$('#taskDlg').close();
+$('#delBtn').onclick = ()=>{
+  if(editingRecId){
+    if(!confirm('Ștergi activitatea săptămânală? Zilele trecute rămân în istoric.')) return;
+    clearFutureRec(editingRecId); recs=recs.filter(r=>r.id!==editingRecId);
+    saveRecs(); save(); $('#taskDlg').close(); render(); return;
+  }
+  const t=tasks.find(t=>t.id===editingId);
+  if(!confirm(t.recId?'Ștergi activitatea doar din ziua asta?':'Ștergi sarcina?')) return;
+  const r=t.recId && recs.find(r=>r.id===t.recId);
+  if(r){ (r.skip=r.skip||[]).push(t.date); saveRecs(); }
+  tasks = tasks.filter(x=>x.id!==editingId); save(); $('#taskDlg').close(); render();
+};
+$('#editSeries').onclick = ()=>{
+  const t=tasks.find(t=>t.id===editingId), r=recs.find(r=>r.id===t?.recId);
+  $('#taskDlg').close(); if(r) openTask(null,{},r);
+};
+
+// ---------- manager activități săptămânale ----------
+function renderRecs(){
+  $('#recList').innerHTML = recs.length ? recs.map(r=>{const c=CATS[r.cat]||CATS.personal;
+    const days=WEEK.filter(d=>r.days.includes(d)).map(d=>DAYN[d]).join(', ');
+    return `<div class="idea"><span class="e">${c.e}</span><div class="body"><b>${esc(r.title)}</b>
+      <div class="muted">${days} · ${r.start?`${r.start}–${fromMin(toMin(r.start)+r.dur)}`:'oricând'} · ${fmtDur(r.dur)}</div></div>
+      <button class="ghost" data-rec="${r.id}" title="Editează">✎</button></div>`;}).join('')
+    : '<div class="empty">Nicio activitate săptămânală încă.</div>';
+}
+$('#recBtn').onclick = ()=>{ renderRecs(); $('#recDlg').showModal(); };
+$('#recClose').onclick = ()=>$('#recDlg').close();
+$('#recAdd').onclick = ()=>{ $('#recDlg').close(); openTask(null,{repeat:true}); };
+$('#recList').onclick = e=>{const b=e.target.closest('[data-rec]'); if(!b) return;
+  $('#recDlg').close(); openTask(null,{},recs.find(r=>r.id===b.dataset.rec)); };
+
+// ---------- sugestii ----------
+let ideaGap=null, mood='toate', planTaskId=null;
+$('#moods').innerHTML = Object.entries(MOODS).map(([k,m])=>`<button class="chip" data-mood="${k}">${m.n}</button>`).join('');
+
+function openIdeas(gap){
+  ideaGap=gap; planTaskId=null; $('#scrollBtn').hidden=true;
+  $('#ideaInfo').textContent = `Ai liber ${fromMin(gap.s)}–${fromMin(gap.e)} (${fmtDur(gap.e-gap.s)}). Ce-ai zice de una dintre astea?`;
+  showIdeas(); $('#ideaDlg').showModal();
+}
+function showIdeas(){
+  document.querySelectorAll('[data-mood]').forEach(b=>b.classList.toggle('on',b.dataset.mood===mood));
+  const len = ideaGap.e-ideaGap.s, w = windowOf(ideaGap.s), M = MOODS[mood], cats = M.cats;
+  const info = dayInfo[curDate]||{}, maxEn = Math.min(M.maxEn||3, info.energy||3);
+  const fits = i => i.min<=len && (!cats||cats.includes(i.cat)) && i.en<=maxEn && !(info.nolap&&i.lap);
+  const todays = new Set(dayTasks(curDate).map(t=>t.title));
+  let pool = IDEAS.filter(i=>fits(i) && i.w.includes(w) && !todays.has(i.t));
+  if(!pool.length) pool = IDEAS.filter(fits);
+  pool = shuffle(pool).slice(0,3);
+  $('#ideas').innerHTML = pool.length ? pool.map(i=>{
+    const c=CATS[i.cat], dur=Math.min(i.dur,len);
+    return `<div class="idea"><span class="e">${c.e}</span>
+      <div class="body"><b>${esc(i.t)}</b><div class="muted">${c.n} · ${fmtDur(dur)} · ${fromMin(ideaGap.s)}–${fromMin(ideaGap.s+dur)}</div></div>
+      <button class="primary" data-pick="${IDEAS.indexOf(i)}">Adaugă</button></div>`;
+  }).join('') : '<div class="empty">Intervalul e prea scurt pentru sugestii.</div>';
+}
+$('#moods').addEventListener('click',e=>{const b=e.target.closest('[data-mood]');if(b){mood=b.dataset.mood;showIdeas();}});
+$('#shuffleBtn').onclick = showIdeas;
+$('#ideaClose').onclick = ()=>$('#ideaDlg').close();
+$('#ideas').addEventListener('click',e=>{
+  const b=e.target.closest('[data-pick]'); if(!b) return;
+  const i=IDEAS[+b.dataset.pick], dur=Math.min(i.dur,ideaGap.e-ideaGap.s);
+  tasks.push({id:uid(),done:false,title:i.t,date:curDate,start:fromMin(ideaGap.s),dur,cat:i.cat,notes:''});
+  save(); $('#ideaDlg').close(); render();
+});
+
+$('#whatNow').onclick = ()=>{
+  const gaps = freeGaps(curDate);
+  if(!gaps.length){ alert('Ziua e plină — nu mai ai intervale libere. 💪'); return; }
+  const nm = nowMin();
+  const g = (curDate===todayIso() && gaps.find(g=>g.s<=nm+5)) || gaps[0];
+  openIdeas(g);
+};
+
+// ---------- social media: o alternativă mică înainte de scroll ----------
+let scrollTimer=null;
+$('#socialBtn').onclick = ()=>{
+  curDate=todayIso(); render();
+  const s=Math.ceil(nowMin()/5)*5;
+  mood='obosit'; openIdeas({s,e:s+15});
+  $('#ideaInfo').innerHTML='E ok, se întâmplă. Înainte să deschizi aplicația, încearcă <b>una</b> dintre astea — durează câteva minute. Dacă după aia tot vrei, intri.';
+  $('#scrollBtn').hidden=false;
+};
+$('#scrollBtn').onclick = ()=>{
+  $('#ideaDlg').close(); clearTimeout(scrollTimer);
+  scrollTimer=setTimeout(()=>{
+    beep();
+    if('Notification' in window&&Notification.permission==='granted') new Notification('📱 Au trecut 10 minute',{body:'Gata cu scroll-ul. Hai la ceva mic de 5 minute.'});
+    alert('📱 Au trecut cele 10 minute. Lasă telefonul și apasă „Ce fac acum?” 🙂');
+  },10*60*1000);
+};
+
+// ---------- program automat ----------
+let pState={nolap:false,energy:2}, pPlan=[];
+function buildPlan(date,{energy,nolap}){
+  const maxItems=[4,6,8][energy-1], buffer=15;
+  const ok = i => !(nolap&&i.lap) && i.en<=energy;
+  const prodPool=shuffle(IDEAS.filter(i=>ok(i)&&!ME_CATS.includes(i.cat)));
+  const mePool=shuffle(IDEAS.filter(i=>ok(i)&&ME_CATS.includes(i.cat)));
+  const todo=dayTasks(date).filter(t=>!t.start&&!t.done);
+  const used=new Set(dayTasks(date).map(t=>t.title));
+  const plan=[]; let turn=0, sideUsed=0;
+  for(const g of freeGaps(date)){
+    let cur=g.s;
+    while(plan.length<maxItems && g.e-cur>=15){
+      const room=g.e-cur, w=windowOf(cur);
+      // obosit: 1 productiv, 1 pentru tine; altfel: 2 productive, 1 pentru tine
+      const wantProd = energy===1 ? turn%2===0 : turn%3!==2;
+      let item=null;
+      const ti = wantProd ? todo.findIndex(t=>t.dur<=room) : -1;
+      const sideLeft = wantProd && sideUsed<2 && room>=20 ? side.find(s=>!s.done && !used.has(s.title)) : null;
+      if(ti>=0){ const t=todo.splice(ti,1)[0]; item={task:t,title:t.title,cat:t.cat,dur:t.dur}; }
+      else if(sideLeft){ sideUsed++; item={side:sideLeft.id,title:sideLeft.title,cat:'personal',dur:20}; }
+      else {
+        const pick = p => p.find(i=>!used.has(i.t)&&i.min<=room&&i.w.includes(w));
+        const i = pick(wantProd?prodPool:mePool) || pick(wantProd?mePool:prodPool);
+        if(!i) break;
+        item={title:i.t,cat:i.cat,dur:Math.min(i.dur,room)};
+      }
+      item.start=cur; plan.push(item); used.add(item.title);
+      cur+=item.dur+buffer; turn++;
+    }
+  }
+  return plan;
+}
+function showPlan(){
+  document.querySelectorAll('#pDay .chip').forEach(b=>b.classList.toggle('on',(b.dataset.v==='nolap')===pState.nolap));
+  document.querySelectorAll('#pEn .chip').forEach(b=>b.classList.toggle('on',+b.dataset.v===pState.energy));
+  $('#pInfo').textContent = [
+    pState.energy===1 ? 'Ești obosit, așa că am pus puține lucruri, mici și ușoare, cu multe pauze. Chiar și 2 bifate azi înseamnă o zi bună.' :
+    pState.energy===3 ? 'Ai energie, așa că am pus mai multe lucruri productive. Pauzele rămân, ca să nu te arzi.' :
+    'Un program echilibrat: două lucruri productive, apoi ceva pentru tine.',
+    pState.nolap?'Doar activități care nu au nevoie de laptop.':'',
+    'Între activități am lăsat 15 minute libere intenționat.'
+  ].filter(Boolean).join(' ');
+  $('#pList').innerHTML = pPlan.length ? pPlan.map((p,k)=>{const c=CATS[p.cat]||CATS.personal;
+    return `<div class="idea"><span class="e">${c.e}</span><div class="body"><b>${esc(p.title)}</b>
+      <div class="muted">${fromMin(p.start)}–${fromMin(p.start+p.dur)} · ${fmtDur(p.dur)}${p.task?' · din lista ta':p.side?' · din „Când am timp”':''}</div></div>
+      <button class="ghost" data-rm="${k}" title="Scoate">✕</button></div>`;}).join('')
+    : '<div class="empty">Nu mai e timp liber azi. Odihnește-te, mâine e altă zi. 🙂</div>';
+}
+function regenPlan(){ pPlan=buildPlan(curDate,pState); showPlan(); }
+$('#autoPlan').onclick = ()=>{ pState={energy:2,nolap:false,...(dayInfo[curDate]||{})}; regenPlan(); $('#planDlg').showModal(); };
+$('#pDay').onclick = e=>{const b=e.target.closest('.chip'); if(b){pState.nolap=b.dataset.v==='nolap'; regenPlan();}};
+$('#pEn').onclick = e=>{const b=e.target.closest('.chip'); if(b){pState.energy=+b.dataset.v; regenPlan();}};
+$('#pList').onclick = e=>{const b=e.target.closest('[data-rm]'); if(b){pPlan.splice(+b.dataset.rm,1); showPlan();}};
+$('#pRedo').onclick = regenPlan;
+$('#pClose').onclick = ()=>$('#planDlg').close();
+$('#pApply').onclick = ()=>{
+  dayInfo[curDate]={...pState}; store.set('planner.dayinfo',dayInfo);
+  for(const p of pPlan){
+    if(p.task) p.task.start=fromMin(p.start);
+    else { if(p.side){ side=side.filter(s=>s.id!==p.side); saveSide(); renderSide(); }
+    tasks.push({id:uid(),done:false,title:p.title,date:curDate,start:fromMin(p.start),dur:p.dur,cat:p.cat,notes:''}); }
+  }
+  save(); $('#planDlg').close(); render();
+};
+
+// ---------- lista „Când am timp” ----------
+let side = store.get('planner.side',[]);
+const saveSide = () => store.set('planner.side',side);
+function renderSide(){
+  const open=side.filter(s=>!s.done), done=side.filter(s=>s.done);
+  const row=s=>`<div class="sitem ${s.done?'done':''}">
+    <input type="checkbox" class="chk" data-side="toggle" data-id="${s.id}" ${s.done?'checked':''} aria-label="Bifează">
+    <span>${esc(s.title)}</span>
+    ${s.done?'':`<button class="ghost" data-side="today" data-id="${s.id}" title="Mută în lista de azi">📅</button>`}
+    <button class="ghost" data-side="del" data-id="${s.id}" title="Șterge">✕</button></div>`;
+  $('#sideList').innerHTML = (open.length?open.map(row).join(''):'<div class="muted">Nimic aici încă.</div>')
+    + (done.length?`<div class="section-title">Făcute (${done.length})</div>${done.map(row).join('')}
+       <button class="ghost" data-side="clear" style="margin-top:6px">Șterge cele bifate</button>`:'');
+}
+$('#sideForm').addEventListener('submit',e=>{
+  e.preventDefault(); const v=$('#sideInput').value.trim(); if(!v) return;
+  side.unshift({id:uid(),title:v,done:false}); saveSide(); $('#sideInput').value=''; renderSide();
+});
+$('#sideList').addEventListener('click',e=>{
+  const b=e.target.closest('[data-side]'); if(!b) return;
+  const s=side.find(x=>x.id===b.dataset.id);
+  switch(b.dataset.side){
+    case 'toggle': s.done=!s.done; break;
+    case 'del': side=side.filter(x=>x!==s); break;
+    case 'clear': side=side.filter(x=>!x.done); break;
+    case 'today':
+      tasks.push({id:uid(),done:false,title:s.title,date:todayIso(),start:'',dur:30,cat:'personal',notes:''});
+      side=side.filter(x=>x!==s); save(); curDate=todayIso(); render(); break;
+  }
+  saveSide(); renderSide();
+});
+renderSide();
+
+// ---------- evenimente listă ----------
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-act]'); if(!b) return;
+  const id=b.dataset.id, t=tasks.find(x=>x.id===id);
+  switch(b.dataset.act){
+    case 'toggle': t.done=!t.done; save(); render(); break;
+    case 'edit': openTask(t); break;
+    case 'ideas': openIdeas({s:+b.dataset.s,e:+b.dataset.e}); break;
+    case 'addAt': openTask(null,{start:fromMin(+b.dataset.s)}); break;
+    case 'focus': openFocus(id); break;
+    case 'carryMove': {
+      const today=todayIso();
+      tasks.forEach(x=>{ if(!x.done && x.date<today && !x.recId){ x.date=today; x.start=''; } });
+      save(); render(); break;
+    }
+    case 'carryDrop':
+      if(!confirm('Ștergi toate sarcinile neterminate din zilele trecute?')) return;
+      tasks = tasks.filter(x=>x.done || x.date>=todayIso() || x.recId); save(); render(); break;
+    case 'plan': {
+      const g = freeGaps(curDate).find(g=>g.e-g.s>=t.dur);
+      if(!g){ alert('Nu există un interval liber suficient de lung azi pentru această sarcină.'); return; }
+      t.start = fromMin(g.s); save(); render(); break;
+    }
+  }
+});
+$('#addBtn').onclick = ()=>openTask(null);
+$('#prev').onclick = ()=>shiftDay(-1);
+$('#next').onclick = ()=>shiftDay(1);
+$('#today').onclick = ()=>{curDate=todayIso();render();};
+
+// ---------- setări ----------
+$('#dayStart').value=settings.start; $('#dayEnd').value=settings.end;
+['#dayStart','#dayEnd'].forEach(s=>$(s).addEventListener('change',()=>{
+  if(!$('#dayStart').value||!$('#dayEnd').value||toMin($('#dayStart').value)>=toMin($('#dayEnd').value)) return;
+  settings={start:$('#dayStart').value,end:$('#dayEnd').value}; store.set('planner.settings',settings); render();
+}));
+
+// ---------- mod focus (pentru când te plictisești repede) ----------
+const BREAKS = [
+  'Ridică-te și întinde-te 1 minut','Bea un pahar cu apă','Fă 10 genuflexiuni',
+  'Uită-te pe geam, departe, 20 de secunde','Respiră adânc de 5 ori','Fă o tură prin casă',
+  'Ascultă o melodie preferată','Spală-te pe față cu apă rece','Fă-ți un ceai',
+];
+let F = null; // {id, mode:'work'|'break', sec, endAt, left, paused, timer, credited}
+let blockMin = store.get('planner.block',15);
+
+function beep(){
+  try{const a=new (window.AudioContext||window.webkitAudioContext)();
+    [0,0.25,0.5].forEach(d=>{const o=a.createOscillator(),g=a.createGain();o.frequency.value=880;
+      o.connect(g);g.connect(a.destination);g.gain.value=.15;o.start(a.currentTime+d);o.stop(a.currentTime+d+.15);});
+  }catch{}
+}
+const fTask = () => tasks.find(t=>t.id===F?.id);
+const remaining = () => !F?0:F.paused?F.left:Math.max(0,Math.round((F.endAt-Date.now())/1000));
+
+function run(mode, min){
+  credit();
+  F.mode=mode; F.startMin=nowMin(); F.sec=Math.round(min*60); F.endAt=Date.now()+F.sec*1000; F.paused=false; F.credited=false;
+  clearInterval(F.timer); F.timer=setInterval(upd,500); upd();
+}
+// adaugă minutele lucrate efectiv la sarcină
+function credit(){
+  if(!F||F.mode!=='work'||F.credited||!F.sec) return;
+  F.credited=true;
+  const mins=Math.round((F.sec-remaining())/60), t=fTask();
+  if(t&&mins>0){
+    t.focus=(t.focus||0)+mins; save();
+    sessions.push({date:todayIso(),start:F.startMin,min:mins,cat:t.cat,taskId:t.id,title:t.title});
+    store.set('planner.sessions',sessions);
+  }
+}
+function upd(){
+  const r=remaining();
+  $('#fxTimer').textContent=`${pad(Math.floor(r/60))}:${pad(r%60)}`;
+  if(r<=0&&!F.paused){
+    clearInterval(F.timer); beep();
+    if('Notification' in window&&Notification.permission==='granted')
+      new Notification(F.mode==='work'?'🎉 Bloc terminat!':'☕ Pauza s-a terminat');
+    credit(); panel(F.mode==='work'?'end':'breakEnd');
+  }
+}
+function openFocus(id){
+  F={id,mode:'work'}; const t=fTask();
+  $('#fxTitle').textContent=t.title;
+  panel('main'); run('work',blockMin);
+  $('#focusDlg').showModal();
+}
+function panel(p){
+  const t=fTask(), done=t?.focus||0;
+  const B=(act,txt,cls='')=>`<button class="${cls}" data-fx="${act}">${txt}</button>`;
+  let h='';
+  if(p==='main'){
+    $('#fxSub').innerHTML=`Doar ${blockMin} minute. Atât. Nu toată sarcina, doar blocul ăsta.<br>
+      Bloc: ${[10,15,25].map(m=>`<button class="chip ${m===blockMin?'on':''}" data-fx="blk" data-m="${m}">${m} min</button>`).join(' ')}`;
+    h=`<div class="stack">
+      ${B('pause',F.paused?'▶ Continuă':'⏸ Pauză')}
+      ${B('idea','💭 Mi-a venit în minte altceva de făcut')}
+      ${B('bored','😩 M-am plictisit')}
+      ${B('finish','✔ Am terminat sarcina','primary')}
+      ${B('close','Închide')}</div>`;
+  } else if(p==='idea'){
+    h=`<div class="note">Nu o face acum — doar noteaz-o. O găsești la „Oricând în ziua asta”.</div>
+      <input id="fxIdea" placeholder="ex: să caut bilete la concert" maxlength="120">
+      <div class="actions">${B('back','Înapoi')}${B('ideaSave','Notează și revin','primary')}</div>`;
+  } else if(p==='bored'){
+    h=`<div class="note">E normal. Creierul tău vrea ceva nou — asta nu înseamnă că trebuie să renunți.
+      Ai lucrat deja <b>${fmtDur(done+Math.round((F.sec-remaining())/60))}</b> la asta.</div>
+      <div class="stack">
+      ${B('more5','⏩ Încă 5 minute și apoi văd','primary')}
+      ${B('break','☕ Pauză de 5 minute, apoi revin')}
+      ${B('switch','🔀 Schimb activitatea (o mut pe mai târziu)')}
+      ${B('back','Înapoi')}</div>`;
+  } else if(p==='end'){
+    $('#fxSub').textContent='';
+    h=`<div class="note">🎉 Bloc terminat! Total lucrat la asta: <b>${fmtDur(done)}</b>.</div>
+      <div class="stack">
+      ${B('again',`▶ Încă un bloc de ${blockMin} min`,'primary')}
+      ${B('break','☕ Pauză de 5 minute')}
+      ${B('finish','✔ Am terminat sarcina')}
+      ${B('switch','🔀 Trec la altceva')}</div>`;
+  } else if(p==='breakEnd'){
+    $('#fxSub').textContent='';
+    h=`<div class="note">Pauza s-a terminat. Doar încă un bloc mic?</div>
+      <div class="stack">${B('again',`▶ Înapoi la treabă (${blockMin} min)`,'primary')}${B('more5','⏩ Doar 5 minute')}${B('switch','🔀 Trec la altceva')}</div>`;
+  }
+  $('#fxPanel').innerHTML=h;
+  if(p==='idea') $('#fxIdea').focus();
+}
+$('#focusDlg').addEventListener('click',e=>{
+  const b=e.target.closest('[data-fx]'); if(!b||!F) return;
+  const t=fTask();
+  switch(b.dataset.fx){
+    case 'blk': blockMin=+b.dataset.m; store.set('planner.block',blockMin); run('work',blockMin); panel('main'); break;
+    case 'pause':
+      if(F.paused){F.endAt=Date.now()+F.left*1000;F.paused=false;F.timer=setInterval(upd,500);}
+      else{F.left=remaining();F.paused=true;clearInterval(F.timer);}
+      panel('main'); break;
+    case 'idea': case 'bored': panel(b.dataset.fx); break;
+    case 'back': panel('main'); break;
+    case 'ideaSave': {
+      const v=$('#fxIdea').value.trim();
+      if(v){tasks.push({id:uid(),done:false,title:v,date:todayIso(),start:'',dur:15,cat:'personal',notes:''});save();}
+      panel('main'); break;
+    }
+    case 'more5': run('work',5); $('#fxSub').textContent='Doar 5 minute. Poți orice timp de 5 minute.'; $('#fxPanel').innerHTML=''; panel('main'); break;
+    case 'again': run('work',blockMin); panel('main'); break;
+    case 'break': {
+      run('break',5);
+      $('#fxSub').innerHTML=`<b>Pauză:</b> ${BREAKS[Math.floor(Math.random()*BREAKS.length)]}<br>(fără telefon, altfel 5 minute devin 50 😉)`;
+      $('#fxPanel').innerHTML=`<div class="stack"><button data-fx="again">⏭ Gata, revin mai repede</button></div>`; break;
+    }
+    case 'finish': credit(); t.done=true; save(); $('#focusDlg').close(); break;
+    case 'switch': {
+      credit();
+      if(t.start && t.date===todayIso()) t.start=''; // eliberează intervalul; o reprogramezi cu 🕒
+      save(); $('#focusDlg').close(); curDate=todayIso(); render(); $('#whatNow').click(); break;
+    }
+    case 'close': $('#focusDlg').close(); break;
+  }
+});
+$('#focusDlg').addEventListener('close',()=>{ if(F){credit();clearInterval(F.timer);F=null;} render(); });
+
+// ---------- notificări ----------
+$('#notifBtn').onclick = async ()=>{ await Notification.requestPermission(); render(); };
+function tick(){
+  if('Notification' in window && Notification.permission==='granted'){
+    const nm=nowMin(), today=todayIso();
+    for(const t of timed(today)){
+      const s=toMin(t.start);
+      if(!t.done && !notified.has(t.id) && s-nm<=5 && s-nm>=0){
+        new Notification('⏰ '+t.title,{body:`Începe la ${t.start} (${fmtDur(t.dur)})`});
+        notified.add(t.id); store.set('planner.notified',[...notified]);
+      }
+    }
+  }
+  if(!document.querySelector('dialog[open]')) render();
+}
+setInterval(tick,30000);
+render(); tick();
+</script>
+</body>
+</html>

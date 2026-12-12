@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jurnal</title>
+<link rel="stylesheet" href="../shared/common.css">
+<style>
+.moods{display:flex;gap:6px;flex-wrap:wrap}
+.moods button{font-size:24px;padding:4px 10px;border-radius:12px}
+.moods button.on{background:var(--accent-soft);border-color:var(--accent)}
+.prompt{background:var(--accent-soft);border-radius:10px;padding:10px 12px;font-size:14px;margin:12px 0 8px}
+textarea.big{min-height:220px;line-height:1.6}
+.saved{font-size:12px;color:var(--muted);text-align:right;height:16px}
+.mood-strip{display:flex;gap:4px;flex-wrap:wrap}
+.mood-strip span{width:34px;text-align:center;font-size:18px;cursor:pointer;border-radius:8px;padding:2px 0}
+.mood-strip span small{display:block;font-size:10px;color:var(--muted)}
+.mood-strip span.cur{background:var(--accent-soft)}
+.entry{cursor:pointer}
+.entry:hover{background:var(--free)}
+.notes-layout{display:grid;grid-template-columns:240px 1fr;gap:14px;align-items:start}
+.note-item{cursor:pointer;border-radius:10px;padding:8px 10px}
+.note-item.on{background:var(--accent-soft)}
+.note-item:hover{background:var(--free)}
+#noteTitle{font-size:18px;font-weight:600}
+@media (max-width:700px){.notes-layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><a class="home" href="../index.html">← Acasă</a><h1>📔 Jurnal & notițe</h1></div>
+    <div class="tabs" style="margin:0"><button id="tabJ" class="on">Jurnal</button><button id="tabN">Notițe</button></div>
+  </header>
+
+  <section id="pageJ">
+    <div class="card">
+      <div class="row" style="margin-bottom:10px">
+        <button id="prev">‹</button><b id="dayLbl" class="grow" style="text-align:center;text-transform:capitalize"></b><button id="next">›</button><button id="today">Azi</button>
+      </div>
+      <label>Cum a fost ziua?</label>
+      <div class="moods" id="moods"></div>
+      <div class="prompt" id="prompt"></div>
+      <textarea class="big" id="text" placeholder="Scrie liber. Nu trebuie să fie frumos, doar sincer. Două rânduri sunt de ajuns."></textarea>
+      <div class="saved" id="saved"></div>
+    </div>
+
+    <div class="card">
+      <h2>Starea ta în ultimele 14 zile</h2>
+      <div class="mood-strip" id="strip"></div>
+    </div>
+
+    <div class="card">
+      <div class="row"><h2 class="grow" style="margin:0">Toate intrările</h2><input id="search" placeholder="🔎 Caută..." style="width:200px"></div>
+      <div id="entries" style="margin-top:8px"></div>
+    </div>
+  </section>
+
+  <section id="pageN" hidden>
+    <div class="notes-layout">
+      <div class="card">
+        <div class="row"><input id="nSearch" class="grow" placeholder="🔎 Caută..." style="width:auto"><button class="primary" id="newNote" title="Notiță nouă">＋</button></div>
+        <div id="noteList" style="margin-top:8px"></div>
+      </div>
+      <div class="card" id="editor">
+        <input id="noteTitle" placeholder="Titlu" maxlength="100">
+        <textarea class="big" id="noteText" placeholder="Scrie aici..." style="margin-top:8px"></textarea>
+        <div class="row"><span class="saved grow" id="nSaved" style="text-align:left"></span><button class="ghost danger" id="delNote">Șterge notița</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script src="../shared/common.js"></script>
+<script>
+const MOODS=[['😞','Foarte rău'],['😕','Rău'],['😐','Ok'],['🙂','Bine'],['😄','Foarte bine']];
+const PROMPTS=['Ce a mers bine azi, chiar și ceva mic?','Pentru ce ești recunoscător azi?','Ce te-a stresat azi și ce ai putea face cu asta?',
+  'Ce ai învățat azi?','Ce ai face diferit dacă ai relua ziua?','Ce te-a făcut să zâmbești azi?','Ce vrei să faci mâine, un singur lucru?',
+  'Cu cine ai vorbit azi și cum a fost?','Ce ți-a consumat energia azi? Ce ți-a dat energie?','Ce lucru mic ai făcut pentru tine azi?',
+  'La ce te gândești cel mai des în ultima vreme?','De ce ești mândru săptămâna asta?'];
+let J=store.get('jurnal.entries',{}), N=store.get('jurnal.notes',[]);
+let day=todayIso(), noteId=null, tSave;
+const saveJ=()=>store.set('jurnal.entries',J), saveN=()=>store.set('jurnal.notes',N);
+const promptFor=d=>PROMPTS[Math.floor(new Date(d+'T12:00:00').getTime()/864e5)%PROMPTS.length];
+const flash=el=>{el.textContent='Salvat ✓'; clearTimeout(el._t); el._t=setTimeout(()=>el.textContent='',1500);};
+
+// ---------- jurnal ----------
+function renderJ(){
+  const e=J[day]||{};
+  $('#dayLbl').textContent=(day===todayIso()?'Azi · ':'')+fmtDate(day);
+  $('#moods').innerHTML=MOODS.map(([m,n],i)=>`<button class="${e.mood===i+1?'on':''}" data-m="${i+1}" title="${n}">${m}</button>`).join('');
+  $('#prompt').textContent='💭 '+promptFor(day);
+  if(document.activeElement!==$('#text')) $('#text').value=e.text||'';
+  $('#strip').innerHTML=[...Array(14)].map((_,i)=>{const d=addDays(todayIso(),i-13), m=J[d]?.mood;
+    return `<span class="${d===day?'cur':''}" data-go="${d}" title="${fmtDate(d,{weekday:'short',day:'numeric',month:'short'})}${m?' · '+MOODS[m-1][1]:''}">${m?MOODS[m-1][0]:'·'}<small>${new Date(d+'T12:00:00').getDate()}</small></span>`;}).join('');
+  const q=$('#search').value.trim().toLowerCase();
+  const list=Object.entries(J).filter(([d,x])=>(x.text||x.mood)&&(!q||(x.text||'').toLowerCase().includes(q))).sort((a,b)=>b[0].localeCompare(a[0]));
+  $('#entries').innerHTML=list.length?list.map(([d,x])=>`<div class="list-item entry" data-go="${d}">
+      <span style="font-size:20px">${x.mood?MOODS[x.mood-1][0]:'📝'}</span>
+      <div class="body"><b style="text-transform:capitalize">${fmtDate(d,{weekday:'short',day:'numeric',month:'long'})}</b>
+      <div class="muted">${esc((x.text||'').slice(0,120))}${(x.text||'').length>120?'…':''}</div></div></div>`).join('')
+    :`<div class="empty">${q?'Nimic găsit.':'Încă nicio intrare. Prima e cea mai grea — scrie două rânduri.'}</div>`;
+}
+function setJ(patch){ J[day]={...(J[day]||{}),...patch}; if(!J[day].text&&!J[day].mood) delete J[day]; saveJ(); }
+$('#moods').onclick=e=>{const b=e.target.closest('[data-m]'); if(!b) return; const m=+b.dataset.m; setJ({mood:J[day]?.mood===m?0:m}); renderJ();};
+$('#text').oninput=()=>{clearTimeout(tSave); tSave=setTimeout(()=>{setJ({text:$('#text').value}); flash($('#saved')); renderJ();},500);};
+$('#text').onblur=()=>{clearTimeout(tSave); setJ({text:$('#text').value}); renderJ();};
+document.addEventListener('click',e=>{const g=e.target.closest('[data-go]'); if(g){$('#text').blur(); day=g.dataset.go; $('#text').value=J[day]?.text||''; renderJ(); window.scrollTo({top:0,behavior:'smooth'});}});
+$('#search').oninput=renderJ;
+$('#prev').onclick=()=>{day=addDays(day,-1);renderJ();};
+$('#next').onclick=()=>{if(day<todayIso()){day=addDays(day,1);renderJ();}};
+$('#today').onclick=()=>{day=todayIso();renderJ();};
+
+// ---------- notițe ----------
+function renderN(){
+  const q=$('#nSearch').value.trim().toLowerCase();
+  const list=N.filter(n=>!q||(n.title+' '+n.text).toLowerCase().includes(q)).sort((a,b)=>b.updated-a.updated);
+  $('#noteList').innerHTML=list.length?list.map(n=>`<div class="note-item ${n.id===noteId?'on':''}" data-n="${n.id}">
+      <b>${esc(n.title||'Fără titlu')}</b><div class="muted">${esc((n.text||'').slice(0,60))||'—'}</div></div>`).join('')
+    :`<div class="empty">${q?'Nimic găsit.':'Nicio notiță.'}</div>`;
+  const cur=N.find(n=>n.id===noteId);
+  $('#editor').hidden=!cur;
+  if(cur && document.activeElement!==$('#noteTitle') && document.activeElement!==$('#noteText')){ $('#noteTitle').value=cur.title; $('#noteText').value=cur.text; }
+}
+function newNote(){ const n={id:uid(),title:'',text:'',updated:Date.now()}; N.push(n); noteId=n.id; saveN(); renderN(); $('#noteTitle').value=''; $('#noteText').value=''; $('#noteTitle').focus(); }
+let nSave;
+['#noteTitle','#noteText'].forEach(s=>$(s).oninput=()=>{clearTimeout(nSave); nSave=setTimeout(()=>{
+  const cur=N.find(n=>n.id===noteId); if(!cur) return;
+  cur.title=$('#noteTitle').value; cur.text=$('#noteText').value; cur.updated=Date.now(); saveN(); flash($('#nSaved')); renderN();},400);});
+$('#noteList').onclick=e=>{const b=e.target.closest('[data-n]'); if(b){noteId=b.dataset.n; $('#noteTitle').blur(); $('#noteText').blur(); renderN();}};
+$('#newNote').onclick=newNote;
+$('#delNote').onclick=()=>{if(!confirm('Ștergi notița?')) return; N=N.filter(n=>n.id!==noteId); noteId=N[0]?.id||null; saveN(); renderN();};
+$('#nSearch').oninput=renderN;
+
+// ---------- tab-uri ----------
+function tab(t){ $('#pageJ').hidden=t!=='j'; $('#pageN').hidden=t!=='n'; $('#tabJ').classList.toggle('on',t==='j'); $('#tabN').classList.toggle('on',t==='n');
+  try{sessionStorage.setItem('jurnal.tab',t)}catch{} }
+$('#tabJ').onclick=()=>tab('j'); $('#tabN').onclick=()=>{tab('n'); if(!noteId) noteId=[...N].sort((a,b)=>b.updated-a.updated)[0]?.id||null; renderN();};
+noteId=[...N].sort((a,b)=>b.updated-a.updated)[0]?.id||null;
+renderJ(); renderN();
+try{ if(sessionStorage.getItem('jurnal.tab')==='n') tab('n'); }catch{}
+</script>
+</body>
+</html>

@@ -1,0 +1,246 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SabCa Apps</title>
+<link rel="stylesheet" href="shared/common.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="SabCa Apps">
+<style>
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:16px;letter-spacing:.02em}
+.brand img{width:32px;height:32px;border-radius:9px}
+.hello{margin:12px 0 22px}
+.hello h1{font-size:28px}
+.hello .muted{font-size:15px;text-transform:capitalize}
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px}
+.app{display:flex;flex-direction:column;gap:6px;text-decoration:none;color:var(--text);background:var(--card);border:1px solid var(--line);
+  border-radius:18px;padding:18px;transition:transform .12s,border-color .12s;min-height:150px}
+.app:hover{border-color:var(--accent);transform:translateY(-2px)}
+.app .icon{font-size:34px;line-height:1}
+.app .name{font-size:18px;font-weight:700;margin-top:6px}
+.app .desc{color:var(--muted);font-size:13px}
+.app .live{margin-top:auto;padding-top:10px;font-size:14px;font-weight:600}
+:root{--l0:var(--free);--l1:#c7e9d3;--l2:#8fd0a8;--l3:#4fa874;--l4:#2a7449}
+@media (prefers-color-scheme:dark){:root{--l1:#1c3b2a;--l2:#25603e;--l3:#319254;--l4:#5fd08a}}
+.act-head{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:baseline;margin-bottom:12px}
+.act-head .stat{font-size:22px}
+.act-scroll{overflow-x:auto;padding-bottom:4px}
+.act-wrap{display:grid;grid-template-columns:auto 1fr;gap:0 6px;width:max-content}
+.months,.days{display:grid;grid-auto-flow:column;grid-auto-columns:12px;gap:3px}
+.months{grid-column:2;height:16px;font-size:10px;color:var(--muted)}
+.months span{white-space:nowrap;overflow:visible}
+.wdays{display:grid;grid-template-rows:repeat(7,12px);gap:3px;font-size:10px;color:var(--muted);line-height:12px}
+.days{grid-template-rows:repeat(7,12px)}
+.days i{width:12px;height:12px;border-radius:3px;background:var(--l0);cursor:pointer}
+.days i.l1{background:var(--l1)}.days i.l2{background:var(--l2)}.days i.l3{background:var(--l3)}.days i.l4{background:var(--l4)}
+.days i.fut{visibility:hidden}
+.days i.sel{outline:2px solid var(--text);outline-offset:1px}
+.act-foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:10px;font-size:13px;color:var(--muted)}
+.legend{display:flex;gap:3px;align-items:center}
+.legend i{width:12px;height:12px;border-radius:3px;display:inline-block}
+.quote{margin-top:22px;text-align:center;color:var(--muted);font-style:italic}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand"><img src="icons/icon-192.png" alt=""><span>SabCa Apps</span></div>
+  <div class="hello">
+    <h1 id="hello"></h1>
+    <div class="muted" id="date"></div>
+  </div>
+
+  <div class="card" style="margin-bottom:18px">
+    <div class="act-head">
+      <h2 style="margin:0">Activitatea ta</h2>
+      <span><span class="stat" id="aCur">0</span> <span class="muted">zile la rând</span></span>
+      <span><span class="stat" id="aBest">0</span> <span class="muted">record</span></span>
+      <span><span class="stat" id="aDays">0</span> <span class="muted">zile active în ultimul an</span></span>
+    </div>
+    <div class="act-scroll" id="actScroll">
+      <div class="act-wrap">
+        <div class="months" id="months"></div>
+        <div class="wdays"><span></span><span>Lu</span><span></span><span>Mi</span><span></span><span>Vi</span><span></span></div>
+        <div class="days" id="days"></div>
+      </div>
+    </div>
+    <div class="act-foot">
+      <span id="actDetail"></span>
+      <span class="legend">Mai puțin <i style="background:var(--l0)"></i><i style="background:var(--l1)"></i><i style="background:var(--l2)"></i><i style="background:var(--l3)"></i><i style="background:var(--l4)"></i> Mai mult</span>
+    </div>
+  </div>
+
+  <div class="apps">
+    <a class="app" href="To Do/index.html">
+      <span class="icon">📋</span><span class="name">Planificator</span>
+      <span class="desc">Ce fac azi și la ce oră, cu sugestii, cronometru și statistici.</span>
+      <span class="live" id="lTodo"></span>
+    </a>
+    <a class="app" href="Obiceiuri/index.html">
+      <span class="icon">✅</span><span class="name">Obiceiuri</span>
+      <span class="desc">Lucruri mici, făcute zilnic. Bifezi și vezi câte zile ai la rând.</span>
+      <span class="live" id="lHab"></span>
+    </a>
+    <a class="app" href="Buget/index.html">
+      <span class="icon">💰</span><span class="name">Buget</span>
+      <span class="desc">Ce intră, ce iese și pe ce se duc banii.</span>
+      <span class="live" id="lBug"></span>
+    </a>
+    <a class="app" href="Jurnal/index.html">
+      <span class="icon">📔</span><span class="name">Jurnal & notițe</span>
+      <span class="desc">Câteva rânduri pe zi, starea ta, idei și notițe.</span>
+      <span class="live" id="lJur"></span>
+    </a>
+    <a class="app" href="Progres/index.html">
+      <span class="icon">📈</span><span class="name">Progres</span>
+      <span class="desc">Câte un calendar pentru fiecare activitate: engleză, programare, sport.</span>
+      <span class="live" id="lPro"></span>
+    </a>
+    <a class="app" href="Invatare/index.html">
+      <span class="icon">🧠</span><span class="name">Învățare</span>
+      <span class="desc">Carduri de memorare pentru facultate și limbi străine.</span>
+      <span class="live" id="lInv"></span>
+    </a>
+  </div>
+
+  <div class="quote" id="quote"></div>
+
+  <div class="card" style="margin-top:22px">
+    <h2>💾 Backup</h2>
+    <div class="muted">Salvează toate datele într-un fișier. Cu el îți muți datele de pe laptop pe telefon (sau invers) și nu le pierzi dacă se șterge istoricul browserului.</div>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="exportBtn">⬇ Salvează datele</button>
+      <button id="importBtn">⬆ Încarcă din fișier</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+  </div>
+</div>
+
+<script src="shared/common.js"></script>
+<script>
+const h=new Date().getHours(), today=todayIso();
+$('#hello').textContent = h<5?'Noapte bună 🌙':h<12?'Bună dimineața ☀️':h<18?'Bună ziua 👋':'Bună seara 🌆';
+$('#date').textContent = fmtDate(today);
+const QUOTES=['Nu trebuie să faci tot azi. Doar un lucru mic.','Începe cu 10 minute. Restul vine de la sine.',
+  'O zi proastă nu strică nimic. Mâine o iei de la capăt.','Progresul mic, făcut des, bate motivația mare, făcută rar.',
+  'Pune telefonul în altă cameră. Serios, merge.','Odihna face parte din plan, nu e o ratare.'];
+$('#quote').textContent='„'+QUOTES[new Date().getDate()%QUOTES.length]+'”';
+
+// ---------- calendarul de activitate (ca pe GitHub) ----------
+function activity(){
+  const A={}, add=(d,k,n=1)=>{ const x=A[d]=A[d]||{}; x[k]=(x[k]||0)+n; };
+  try{ store.get('planner.tasks',[]).filter(t=>t.done).forEach(t=>add(t.date,'tasks')); }catch{}
+  try{ store.get('planner.sessions',[]).forEach(s=>add(s.date,'focus',s.min)); }catch{}
+  try{ Object.entries(store.get('habits.log',{})).forEach(([d,ids])=>add(d,'habits',ids.length)); }catch{}
+  try{ Object.entries(store.get('jurnal.entries',{})).forEach(([d,e])=>{ if(e.text||e.mood) add(d,'jurnal'); }); }catch{}
+  try{ store.get('buget.tx',[]).forEach(t=>add(t.date,'buget')); }catch{}
+  try{ Object.entries(store.get('cards.log',{})).forEach(([d,n])=>add(d,'cards',n)); }catch{}
+  try{ Object.values(store.get('progres.log',{})).forEach(L=>Object.entries(L).forEach(([d,m])=>add(d,'progres',m))); }catch{}
+  return A;
+}
+// puncte: sarcină 1, 15 min focus 1, obicei 1, jurnal 2, buget 1/zi, 10 carduri 1
+const points = p => !p?0 : (p.tasks||0) + (p.focus?Math.max(1,Math.round(p.focus/15)):0) + (p.habits||0)
+  + (p.jurnal?2:0) + (p.buget?1:0) + (p.cards?Math.max(1,Math.floor(p.cards/10)):0)
+  + (p.progres?Math.max(1,Math.round(p.progres/15)):0);
+const level = n => n===0?0 : n<=2?1 : n<=5?2 : n<=9?3 : 4;
+function describe(d,p){
+  const parts=[];
+  if(p?.tasks) parts.push(`${p.tasks} ${p.tasks===1?'sarcină':'sarcini'}`);
+  if(p?.focus) parts.push(`${p.focus} min focus`);
+  if(p?.habits) parts.push(`${p.habits} ${p.habits===1?'obicei':'obiceiuri'}`);
+  if(p?.jurnal) parts.push('jurnal ✓');
+  if(p?.cards) parts.push(`${p.cards} carduri`);
+  if(p?.buget) parts.push('buget notat');
+  if(p?.progres) parts.push(`${p.progres} min notate la Progres`);
+  return fmtDate(d,{weekday:'long',day:'numeric',month:'long'}) + ': ' + (parts.length?parts.join(', '):'nicio activitate');
+}
+function renderActivity(){
+  const A=activity(), dow=(new Date().getDay()+6)%7; // 0 = luni
+  const start=addDays(today,-dow-51*7);
+  let cells='', months='', lastMonth='';
+  for(let w=0;w<52;w++){
+    const wkStart=addDays(start,w*7), m=wkStart.slice(0,7);
+    months += `<span>${m!==lastMonth && (w===0||wkStart.slice(8)<='07') ? new Date(wkStart+'T12:00:00').toLocaleDateString('ro-RO',{month:'short'}).replace('.','') : ''}</span>`;
+    if(w===0||wkStart.slice(8)<='07') lastMonth=m;
+    for(let d=0;d<7;d++){
+      const day=addDays(wkStart,d), fut=day>today, pts=points(A[day]);
+      cells += `<i class="l${level(pts)} ${fut?'fut':''} ${day===today?'sel':''}" data-d="${day}" title="${esc(describe(day,A[day]))} · ${pts} puncte"></i>`;
+    }
+  }
+  $('#months').innerHTML=months; $('#days').innerHTML=cells;
+  // serii
+  let cur=0, d=today; if(!points(A[d])) d=addDays(d,-1);
+  while(points(A[d])){ cur++; d=addDays(d,-1); }
+  let best=0, run=0, active=0;
+  for(let i=0;i<=dow+51*7;i++){ const x=addDays(start,i); if(points(A[x])){run++;active++;best=Math.max(best,run);} else run=0; }
+  $('#aCur').textContent=cur; $('#aBest').textContent=Math.max(best,cur); $('#aDays').textContent=active;
+  $('#actDetail').textContent=describe(today,A[today]);
+  $('#days').onclick=e=>{const c=e.target.closest('[data-d]'); if(!c) return;
+    $$('.days i.sel').forEach(x=>x.classList.remove('sel')); c.classList.add('sel'); $('#actDetail').textContent=describe(c.dataset.d,A[c.dataset.d]);};
+  $('#actScroll').scrollLeft=$('#actScroll').scrollWidth;
+}
+renderActivity();
+
+// ---------- backup ----------
+const PREFIXES=['planner.','habits.','buget.','jurnal.','cards.','progres.'];
+$('#exportBtn').onclick=()=>{
+  const data={app:'aplicatiile-mele',version:1,exported:new Date().toISOString(),keys:{}};
+  try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(PREFIXES.some(p=>k.startsWith(p))) data.keys[k]=localStorage.getItem(k); } }
+  catch{ return alert('Browserul nu permite accesul la date.'); }
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));
+  a.download=`backup-aplicatii-${today}.json`; a.click(); setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+$('#importBtn').onclick=()=>$('#importFile').click();
+$('#importFile').onchange=async e=>{
+  const f=e.target.files[0]; e.target.value=''; if(!f) return;
+  try{
+    const data=JSON.parse(await f.text());
+    if(data.app!=='aplicatiile-mele'||!data.keys) throw 0;
+    const n=Object.keys(data.keys).length;
+    if(!confirm(`Backup din ${new Date(data.exported).toLocaleString('ro-RO')}. Datele de pe acest dispozitiv vor fi înlocuite cu cele din fișier. Continui?`)) return;
+    for(let i=localStorage.length-1;i>=0;i--){ const k=localStorage.key(i); if(PREFIXES.some(p=>k.startsWith(p))) localStorage.removeItem(k); }
+    for(const [k,v] of Object.entries(data.keys)) if(PREFIXES.some(p=>k.startsWith(p))) localStorage.setItem(k,v);
+    alert(`Gata! Am încărcat ${n} seturi de date.`); location.reload();
+  }catch{ alert('Fișierul nu pare a fi un backup valid.'); }
+};
+
+// rezumate live din celelalte aplicații (dacă browserul le partajează datele)
+const pad2=n=>String(n).padStart(2,'0'), nowM=new Date().getHours()*60+new Date().getMinutes();
+try{
+  const t=store.get('planner.tasks',[]).filter(x=>x.date===today), done=t.filter(x=>x.done).length;
+  const next=t.filter(x=>!x.done&&x.start).sort((a,b)=>a.start.localeCompare(b.start))
+    .find(x=>{const [hh,mm]=x.start.split(':').map(Number); return hh*60+mm+x.dur>nowM;});
+  $('#lTodo').textContent = t.length ? `${done}/${t.length} făcute${next?` · urmează ${next.start} ${next.title}`:''}` : 'Nimic planificat azi — încearcă ✨ Fă-mi programul';
+}catch{}
+try{
+  const list=store.get('habits.list',[]), log=store.get('habits.log',{})[today]||[], wd=new Date().getDay();
+  const todayH=list.filter(x=>x.days.includes(wd)), d=todayH.filter(x=>log.includes(x.id)).length;
+  $('#lHab').textContent = list.length ? (todayH.length?`${d}/${todayH.length} azi${d===todayH.length?' 🎉':''}`:'Zi liberă azi') : 'Adaugă primul obicei';
+}catch{}
+try{
+  const tx=store.get('buget.tx',[]), cfg=store.get('buget.cfg',{currency:'lei',limit:0}), m=today.slice(0,7);
+  const out=tx.filter(x=>x.type==='out'&&x.date.startsWith(m)).reduce((s,x)=>s+x.amount,0);
+  const f=n=>Math.round(n).toLocaleString('ro-RO')+' '+cfg.currency;
+  $('#lBug').textContent = tx.length ? `${f(out)} cheltuiți luna asta${cfg.limit?` · mai ai ${f(cfg.limit-out)}`:''}` : 'Notează prima cheltuială';
+}catch{}
+try{
+  const e=store.get('jurnal.entries',{})[today];
+  $('#lJur').textContent = e ? 'Ai scris azi ✓' : (h>=18?'Două rânduri înainte de culcare?':'Nu ai scris încă azi');
+}catch{}
+try{
+  const tr=store.get('progres.trackers',[]), L=store.get('progres.log',{});
+  const done=tr.filter(t=>L[t.id]?.[today]>0).map(t=>t.emoji);
+  $('#lPro').textContent = tr.length ? `${tr.length} ${tr.length===1?'activitate':'activități'}${done.length?` · azi: ${done.join(' ')}`:''}` : 'Alege ce vrei să urmărești';
+}catch{}
+try{
+  const c=store.get('cards.cards',[]), due=c.filter(x=>x.due<=today).length;
+  $('#lInv').textContent = c.length ? (due?`${due} carduri de repetat azi`:'Nimic de repetat azi 🎉') : 'Creează primul pachet';
+}catch{}
+</script>
+</body>
+</html>

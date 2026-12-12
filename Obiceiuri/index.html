@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Obiceiuri</title>
+<link rel="stylesheet" href="../shared/common.css">
+<style>
+.habits{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.habit{display:flex;gap:10px;align-items:center;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:var(--card)}
+.habit .e{font-size:26px}
+.habit .n{font-weight:600}
+.habit.done{background:var(--ok-soft);border-color:var(--ok)}
+.habit.done .n::after{content:' ✓';color:var(--ok)}
+.progress{height:8px;background:var(--free);border-radius:99px;overflow:hidden;margin-top:8px}
+.progress div{height:100%;background:var(--ok);transition:width .3s}
+.grid{overflow-x:auto}
+.grid table{border-collapse:separate;border-spacing:3px;font-size:12px}
+.grid td.name{white-space:nowrap;padding-right:8px;max-width:160px;overflow:hidden;text-overflow:ellipsis}
+.grid th{font-weight:400;color:var(--muted);font-size:10px}
+.cell{width:18px;height:18px;border-radius:4px;background:var(--free);border:0;padding:0;display:block}
+.cell.on{background:var(--ok)}
+.cell.off{opacity:.3;cursor:default}
+.cell.today{box-shadow:0 0 0 2px var(--text)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><a class="home" href="../index.html">← Acasă</a><h1>✅ Obiceiuri</h1></div>
+    <div class="row"><button id="prev">‹</button><b id="dayLbl" style="min-width:170px;text-align:center;text-transform:capitalize"></b><button id="next">›</button><button id="today">Azi</button></div>
+  </header>
+
+  <div class="card">
+    <div class="row"><b class="grow" id="summary"></b><button class="primary" id="addBtn">＋ Obicei nou</button></div>
+    <div class="progress"><div id="bar"></div></div>
+  </div>
+  <div class="habits" id="habits"></div>
+
+  <div class="card" style="margin-top:14px">
+    <h2>Ultimele 4 săptămâni</h2>
+    <div class="muted" style="margin-bottom:8px">Click pe un pătrățel ca să bifezi o zi pe care ai uitat-o.</div>
+    <div class="grid" id="grid"></div>
+  </div>
+
+  <div class="card" id="suggest">
+    <h2>Idei de obiceiuri mici</h2>
+    <div class="muted">Începe cu 2–3, nu mai multe. Mici și ușoare — important e să le faci zilnic, nu să fie impresionante.</div>
+    <div class="chips" id="ideas" style="margin-top:10px"></div>
+  </div>
+</div>
+
+<dialog id="dlg">
+  <form id="form" method="dialog">
+    <h2 id="dlgTitle">Obicei nou</h2>
+    <div class="row" style="align-items:flex-end">
+      <div style="width:70px"><label for="emoji">Emoji</label><input id="emoji" maxlength="4" value="⭐" style="text-align:center;font-size:20px"></div>
+      <div class="grow"><label for="name">Nume</label><input id="name" required maxlength="60" placeholder="ex: Beau 2L de apă"></div>
+    </div>
+    <label>În ce zile?</label>
+    <div class="chips" id="days"></div>
+    <div class="actions">
+      <button type="button" class="ghost danger" id="delBtn" style="margin-right:auto" hidden>Șterge</button>
+      <button type="button" id="cancel">Renunță</button>
+      <button class="primary" type="submit">Salvează</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="../shared/common.js"></script>
+<script>
+const IDEAS=[['💧','Beau 2L de apă'],['🚶','Plimbare 15 minute'],['📖','Citesc 10 pagini'],['📵','Fără telefon în pat'],
+  ['🛏️','În pat până la 24:00'],['🧘','5 minute de respirație'],['🥗','O masă sănătoasă'],['🗣️','10 minute limbă străină'],
+  ['📝','Planific ziua de mâine'],['🏋️','10 flotări / genuflexiuni'],['🧹','5 minute de ordine'],['🙏','Notez 3 lucruri bune']];
+const DAYN=['Du','Lu','Ma','Mi','Jo','Vi','Sâ'], WEEK=[1,2,3,4,5,6,0];
+let habits=store.get('habits.list',[]), log=store.get('habits.log',{});
+let day=todayIso(), editId=null, fDays=new Set(WEEK);
+const save=()=>{store.set('habits.list',habits);store.set('habits.log',log);};
+const wd=d=>new Date(d+'T12:00:00').getDay();
+const scheduled=(h,d)=>h.days.includes(wd(d)) && d>=h.created;
+const isDone=(h,d)=>(log[d]||[]).includes(h.id);
+function toggle(h,d){
+  const a=log[d]=log[d]||[]; const i=a.indexOf(h.id);
+  i>=0?a.splice(i,1):a.push(h.id); if(!a.length) delete log[d]; save(); render();
+}
+function streak(h){
+  let d=todayIso(), n=0;
+  if(scheduled(h,d)&&!isDone(h,d)) d=addDays(d,-1);
+  for(let k=0;k<400;k++){
+    if(d<h.created) break;
+    if(scheduled(h,d)){ if(isDone(h,d)) n++; else break; }
+    d=addDays(d,-1);
+  }
+  return n;
+}
+function render(){
+  $('#dayLbl').textContent=(day===todayIso()?'Azi · ':'')+fmtDate(day,{weekday:'short',day:'numeric',month:'short'});
+  const list=habits.filter(h=>scheduled(h,day)||isDone(h,day)), done=list.filter(h=>isDone(h,day)).length;
+  $('#summary').textContent = habits.length ? (list.length?`${done} din ${list.length} făcute`+(done===list.length&&list.length?' 🎉':''):'Niciun obicei programat azi') : 'Adaugă primul tău obicei';
+  $('#bar').style.width=list.length?done/list.length*100+'%':'0';
+  $('#habits').innerHTML=list.map(h=>{const s=streak(h);return `<button class="habit ${isDone(h,day)?'done':''}" data-h="${h.id}">
+      <span class="e">${esc(h.emoji)}</span><span class="grow"><span class="n">${esc(h.name)}</span>
+      <div class="muted">${s?`🔥 ${s} ${s===1?'zi':'zile'} la rând`:'Începe azi'}</div></span></button>`;}).join('');
+
+  // grilă 28 zile
+  const days=[...Array(28)].map((_,i)=>addDays(todayIso(),i-27));
+  $('#grid').innerHTML = habits.length ? `<table><tr><th></th>${days.map(d=>`<th>${d===todayIso()?'azi':new Date(d+'T12:00:00').getDate()}</th>`).join('')}<th></th></tr>`+
+    habits.map(h=>`<tr><td class="name">${esc(h.emoji)} ${esc(h.name)}</td>${days.map(d=>{
+      const sc=scheduled(h,d), on=isDone(h,d);
+      return `<td><button class="cell ${on?'on':''} ${!sc&&!on?'off':''} ${d===todayIso()?'today':''}" ${sc||on?`data-c="${h.id}|${d}"`:'disabled'} title="${fmtDate(d,{weekday:'short',day:'numeric',month:'short'})}${on?' · făcut':''}"></button></td>`;}).join('')}
+      <td><button class="ghost" data-edit="${h.id}" title="Editează">✎</button></td></tr>`).join('')+'</table>'
+    : '<div class="empty">Încă nimic.</div>';
+
+  const have=new Set(habits.map(h=>h.name));
+  $('#ideas').innerHTML=IDEAS.filter(([,n])=>!have.has(n)).map(([e,n])=>`<button class="chip" data-idea="${e}|${n}">${e} ${n}</button>`).join('');
+}
+function openDlg(h){
+  editId=h?.id||null; $('#dlgTitle').textContent=h?'Editează obiceiul':'Obicei nou';
+  $('#emoji').value=h?.emoji||'⭐'; $('#name').value=h?.name||''; fDays=new Set(h?.days||WEEK);
+  $('#delBtn').hidden=!h; renderDays(); $('#dlg').showModal(); $('#name').focus();
+}
+function renderDays(){ $('#days').innerHTML=WEEK.map(d=>`<button type="button" class="chip ${fDays.has(d)?'on':''}" data-d="${d}">${DAYN[d]}</button>`).join(''); }
+$('#days').onclick=e=>{const b=e.target.closest('[data-d]'); if(!b) return; const d=+b.dataset.d; fDays.has(d)?fDays.delete(d):fDays.add(d); renderDays();};
+$('#form').onsubmit=e=>{
+  e.preventDefault(); if(!fDays.size) return alert('Alege cel puțin o zi.');
+  const data={emoji:$('#emoji').value.trim()||'⭐',name:$('#name').value.trim(),days:[...fDays]};
+  if(editId) Object.assign(habits.find(h=>h.id===editId),data);
+  else habits.push({id:uid(),created:todayIso(),...data});
+  save(); $('#dlg').close(); render();
+};
+$('#delBtn').onclick=()=>{ if(!confirm('Ștergi obiceiul și istoricul lui?')) return;
+  habits=habits.filter(h=>h.id!==editId); for(const d in log){log[d]=log[d].filter(x=>x!==editId); if(!log[d].length) delete log[d];}
+  save(); $('#dlg').close(); render(); };
+$('#cancel').onclick=()=>$('#dlg').close();
+$('#addBtn').onclick=()=>openDlg(null);
+$('#habits').onclick=e=>{const b=e.target.closest('[data-h]'); if(b) toggle(habits.find(h=>h.id===b.dataset.h),day);};
+$('#grid').onclick=e=>{
+  const c=e.target.closest('[data-c]'); if(c){const [id,d]=c.dataset.c.split('|'); toggle(habits.find(h=>h.id===id),d); return;}
+  const ed=e.target.closest('[data-edit]'); if(ed) openDlg(habits.find(h=>h.id===ed.dataset.edit));
+};
+$('#ideas').onclick=e=>{const b=e.target.closest('[data-idea]'); if(!b) return; const [em,n]=b.dataset.idea.split('|');
+  habits.push({id:uid(),created:todayIso(),emoji:em,name:n,days:[...WEEK]}); save(); render();};
+$('#prev').onclick=()=>{day=addDays(day,-1);render();};
+$('#next').onclick=()=>{if(day<todayIso()){day=addDays(day,1);render();}};
+$('#today').onclick=()=>{day=todayIso();render();};
+render();
+</script>
+</body>
+</html>
